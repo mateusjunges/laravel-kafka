@@ -41,6 +41,12 @@ class Producer implements ProducerContract
     /** Whether messages were queued since the last flush. */
     private bool $hasQueuedMessages = false;
 
+    /** Whether a message is being delivered synchronously, so a failed delivery report is recorded for it. */
+    private bool $deliveringSynchronously = false;
+
+    /** The failed delivery report of the message being delivered synchronously, if any. */
+    private ?Message $synchronousDeliveryFailure = null;
+
     public function __construct(
         private readonly Config $config,
         private readonly MessageSerializer $serializer,
@@ -79,6 +85,46 @@ class Producer implements ProducerContract
         $this->hasQueuedMessages = true;
 
         $this->producer->poll(0);
+    }
+
+    /**
+     * A flush only waits until no message is left in the queue, including the messages Kafka rejected, which are
+     * only reported to the delivery report callback. Messages queued before are flushed first, so the delivery
+     * report of the given message is the only one received while it is flushed.
+     *
+     * {@inheritDoc}
+     */
+    public function produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void
+    {
+        $this->flush();
+
+        $this->deliveringSynchronously = true;
+        $this->synchronousDeliveryFailure = null;
+
+        try {
+            $this->produce($message, $serializer);
+            $this->flush();
+        } finally {
+            $this->deliveringSynchronously = false;
+        }
+
+        if (! $this->synchronousDeliveryFailure instanceof Message) {
+            return;
+        }
+
+        $failure = $this->synchronousDeliveryFailure;
+        $this->synchronousDeliveryFailure = null;
+
+        $exception = CouldNotPublishMessage::deliveryFailed($failure->errstr(), $failure->err);
+
+        $this->dispatcher->dispatch(new CouldNotPublishMessageEvent(
+            $exception->getCode(),
+            $exception->getMessage(),
+            $exception,
+            $this->config->getConnectionName(),
+        ));
+
+        throw $exception;
     }
 
     /** {@inheritDoc} */
@@ -190,6 +236,10 @@ class Producer implements ProducerContract
             ));
 
             return;
+        }
+
+        if ($this->deliveringSynchronously) {
+            $this->synchronousDeliveryFailure = $message;
         }
 
         $this->dispatcher->dispatch(new MessageDeliveryFailed(

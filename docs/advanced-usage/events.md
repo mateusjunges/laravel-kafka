@@ -33,7 +33,7 @@ Every event about a single message has a `getMessageIdentifier()` method, return
 | `MessagePublished` | A message was queued on the producer. It is delivered in the background, so this does not mean Kafka received it. | `message`, the published `ProducerMessage`, with its serialized body, and `connection`. |
 | `MessageDelivered` | Kafka acknowledged a queued message. | `topic`, `partition`, `offset`, `key`, `messageIdentifier` and `connection`. |
 | `MessageDeliveryFailed` | A queued message could not be delivered, for instance because its topic does not exist or it was not acknowledged within `message.timeout.ms`. | `topic`, `partition`, `key`, `payload`, `headers`, `errorCode`, `error`, `messageIdentifier` and `connection`. |
-| `CouldNotPublishMessage` | Flushing the producer failed, after its retries. The exception is also thrown, or reported when the flush happens as the application terminates. | `errorCode`, `message`, `throwable` and `connection`. |
+| `CouldNotPublishMessage` | Flushing the producer failed, after its retries, or a message published with `publishSync` or sent to a dead letter queue was not delivered. The exception is also thrown, or reported when the flush happens as the application terminates. | `errorCode`, `message`, `throwable` and `connection`. |
 
 The `connection` of the producer events is the name of the connection the message was published on, as configured in `config/kafka.php`, so listeners can tell the clusters of an application apart, or publish a message again on the same one.
 

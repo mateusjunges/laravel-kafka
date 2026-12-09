@@ -90,9 +90,10 @@ class Connection
 
     /**
      * Run the callback in a transaction, so the messages it publishes through this connection are
-     * delivered all together, or not at all. Retriable commit errors are retried, and when Kafka
-     * requires the transaction to be aborted, it is aborted and the callback runs again, up to
-     * the given number of attempts. When the callback throws, the transaction is aborted.
+     * delivered all together, or not at all. Retriable errors starting or committing the transaction
+     * are retried, and when Kafka requires the transaction to be aborted, it is aborted and the
+     * callback runs again, up to the given number of attempts. When the callback throws, the
+     * transaction is aborted.
      *
      * @template TReturn
      *
@@ -110,18 +111,17 @@ class Connection
         }
 
         $producer = $this->producer();
+        $retriable = fn (Throwable $exception) => $exception instanceof TransactionShouldBeRetriedException;
 
         for ($attempt = 1; ; $attempt++) {
-            $producer->beginTransaction();
+            // The first transaction also initializes the producer transactions, which fails with a retriable
+            // error while the transaction coordinator is not available yet, for instance on a new cluster.
+            retry($attempts, fn () => $producer->beginTransaction(), when: $retriable);
 
             try {
                 $result = $callback($this);
 
-                retry(
-                    $attempts,
-                    fn () => $producer->commitTransaction(),
-                    when: fn (Throwable $exception) => $exception instanceof TransactionShouldBeRetriedException,
-                );
+                retry($attempts, fn () => $producer->commitTransaction(), when: $retriable);
 
                 return $result;
             } catch (TransactionFatalErrorException $exception) {

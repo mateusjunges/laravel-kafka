@@ -98,7 +98,7 @@ Kafka::connection('payments')->transaction(function (Connection $connection) {
 
 The transaction is committed once the callback returns, and the value returned by the callback is returned by `transaction`. If the callback throws, the transaction is aborted, none of its messages are delivered, and the exception is rethrown.
 
-Kafka reports some transaction errors as temporary. When committing fails with a retriable error, the commit is retried, and when Kafka requires the transaction to be aborted, it is aborted and the callback runs again. Both happen up to 3 times, which you can change with the `attempts` argument:
+Kafka reports some transaction errors as temporary. When starting or committing a transaction fails with a retriable error, for instance while the transaction coordinator of a new cluster is loading, it is retried, and when Kafka requires the transaction to be aborted, it is aborted and the callback runs again. Both happen up to 3 times, which you can change with the `attempts` argument:
 
 ```php
 Kafka::connection('payments')->transaction($callback, attempts: 5);

@@ -4,12 +4,14 @@ namespace Junges\Kafka\Tests\Producers;
 
 use Illuminate\Support\Facades\Event;
 use Junges\Kafka\Config\Config;
+use Junges\Kafka\Events\CouldNotPublishMessage as CouldNotPublishMessageEvent;
 use Junges\Kafka\Events\KafkaErrorOccurred;
 use Junges\Kafka\Events\MessageDelivered;
 use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Events\MessagePublished;
 use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Events\StatisticsReported;
+use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Message\Message;
 use Junges\Kafka\Message\Serializers\JsonSerializer;
 use Junges\Kafka\Producers\Producer;
@@ -159,6 +161,87 @@ final class ProducerTest extends LaravelKafkaTestCase
         Event::assertDispatched(KafkaErrorOccurred::class, fn (KafkaErrorOccurred $event) => $event->errorCode === RD_KAFKA_RESP_ERR__ALL_BROKERS_DOWN
             && $event->connection === 'default'
             && $event->consumer === null);
+    }
+
+    #[Test]
+    public function it_throws_when_a_message_published_synchronously_is_not_delivered(): void
+    {
+        Event::fake();
+
+        $producer = null;
+        $this->mockKafkaProducerReportingOnFlush(function () use (&$producer) {
+            $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION));
+        });
+
+        $producer = new Producer(new Config('broker', [], connection: 'orders'), new JsonSerializer);
+
+        try {
+            $producer->produceSync(Message::create('invalid topic!'));
+
+            $this->fail('The message was not delivered, so an exception should be thrown.');
+        } catch (CouldNotPublishMessage $exception) {
+            $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $exception->getCode());
+            $this->assertStringContainsString(rd_kafka_err2str(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION), $exception->getMessage());
+        }
+
+        Event::assertDispatched(MessageDeliveryFailed::class);
+        Event::assertDispatched(CouldNotPublishMessageEvent::class, fn (CouldNotPublishMessageEvent $event) => $event->errorCode === RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION
+            && $event->throwable === $exception
+            && $event->connection === 'orders');
+    }
+
+    #[Test]
+    public function delivery_failures_of_messages_published_asynchronously_are_only_dispatched(): void
+    {
+        Event::fake();
+
+        $producer = null;
+        $failures = 1;
+        $this->mockKafkaProducerReportingOnFlush(function () use (&$producer, &$failures) {
+            if ($failures-- > 0) {
+                $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR__MSG_TIMED_OUT));
+            }
+        });
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+
+        $producer->produce(Message::create('orders'));
+        $producer->flush();
+
+        // The failure of the asynchronous message is not attributed to the next synchronous one.
+        $producer->produceSync(Message::create('orders'));
+
+        Event::assertDispatchedTimes(MessageDeliveryFailed::class, 1);
+        Event::assertNotDispatched(CouldNotPublishMessageEvent::class);
+    }
+
+    /** Mock the Kafka producer, running the callback when it is flushed, where librdkafka serves the delivery reports. */
+    private function mockKafkaProducerReportingOnFlush(callable $onFlush): void
+    {
+        $topic = m::mock(ProducerTopic::class);
+        $topic->shouldReceive('producev');
+
+        $kafkaProducer = m::mock(KafkaProducer::class);
+        $kafkaProducer->shouldReceive('newTopic')->andReturn($topic);
+        $kafkaProducer->shouldReceive('poll');
+        $kafkaProducer->shouldReceive('flush')->andReturnUsing(function () use ($onFlush) {
+            $onFlush();
+
+            return RD_KAFKA_RESP_ERR_NO_ERROR;
+        });
+
+        $this->app->bind(KafkaProducer::class, fn () => $kafkaProducer);
+    }
+
+    private function failedDelivery(int $error): RdKafkaMessage
+    {
+        $message = new RdKafkaMessage;
+        $message->err = $error;
+        $message->topic_name = 'orders';
+        $message->partition = 0;
+        $message->headers = [];
+
+        return $message;
     }
 
     private function reportDelivery(Producer $producer, RdKafkaMessage $message): void

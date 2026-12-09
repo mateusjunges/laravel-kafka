@@ -98,7 +98,7 @@ The id of a `Junges\Kafka\Message\Message` is now generated once, when the messa
 
 `send()` now returns `void`. It used to return `true` even when the message was only queued.
 
-The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\MessageProducer` contract were removed. The `Junges\Kafka\Contracts\Producer` contract methods changed: `produce()` returns `void` and accepts an optional serializer, and `flush()` returns `void`.
+The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\MessageProducer` contract were removed. The `Junges\Kafka\Contracts\Producer` contract methods changed: `produce()` returns `void` and accepts an optional serializer, and `flush()` returns `void`. The new `produceSync()` method delivers a message right away, and throws a `CouldNotPublishMessage` exception when Kafka does not acknowledge it. Custom implementations of the contract must add it.
 
 ### Consuming messages
 

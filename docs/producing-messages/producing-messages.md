@@ -49,7 +49,7 @@ Event::listen(function (MessageDeliveryFailed $event) {
 
 ### Synchronous publishing
 
-If you need to know that a message was delivered before moving on, use the `publishSync` method. The message is flushed as soon as it is sent, and a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception is thrown if it could not be delivered:
+If you need to know that a message was delivered before moving on, use the `publishSync` method. The message is flushed as soon as it is sent, and a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception is thrown if it could not be delivered, either because the flush timed out or because Kafka rejected the message:
 
 ```php
 use Junges\Kafka\Facades\Kafka;

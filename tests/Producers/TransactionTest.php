@@ -68,6 +68,44 @@ final class TransactionTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function it_retries_beginning_the_transaction_when_the_error_is_retriable(): void
+    {
+        $producer = $this->mockTransactionalProducer();
+        $producer->shouldReceive('beginTransaction')->times(3)->andReturnUsing($this->failing(2, fn () => $this->retriable()));
+        $producer->shouldReceive('commitTransaction')->once();
+        $producer->shouldNotReceive('abortTransaction');
+
+        $calls = 0;
+
+        Kafka::connection()->transaction(function () use (&$calls) {
+            $calls++;
+        });
+
+        $this->assertSame(1, $calls);
+    }
+
+    #[Test]
+    public function it_gives_up_beginning_the_transaction_after_the_given_attempts(): void
+    {
+        $producer = $this->mockTransactionalProducer();
+        $producer->shouldReceive('beginTransaction')->twice()->andThrow($this->retriable());
+        $producer->shouldNotReceive('commitTransaction');
+        $producer->shouldNotReceive('abortTransaction');
+
+        $calls = 0;
+
+        try {
+            Kafka::connection()->transaction(function () use (&$calls) {
+                $calls++;
+            }, attempts: 2);
+
+            $this->fail('Beginning the transaction failed on every attempt, so an exception should be thrown.');
+        } catch (TransactionShouldBeRetriedException) {
+            $this->assertSame(0, $calls);
+        }
+    }
+
+    #[Test]
     public function it_runs_the_callback_again_when_the_transaction_must_be_aborted(): void
     {
         $producer = $this->mockTransactionalProducer();

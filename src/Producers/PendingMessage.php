@@ -111,10 +111,10 @@ class PendingMessage
 
         $producer = $this->connection->producer();
 
-        $producer->produce($message, $this->serializer);
-
         if ($this->sync) {
-            $producer->flush();
+            $producer->produceSync($message, $this->serializer);
+        } else {
+            $producer->produce($message, $this->serializer);
         }
     }
 
