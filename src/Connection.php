@@ -10,6 +10,7 @@ use Junges\Kafka\Consumers\Builder as ConsumerBuilder;
 use Junges\Kafka\Consumers\PartitionLag;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\Producer as ProducerContract;
+use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException;
@@ -196,6 +197,18 @@ class Connection
     public function flush(): void
     {
         $this->producer?->flush();
+    }
+
+    /** Get how many messages were queued on this connection, to check later whether the messages queued from then on were delivered. */
+    public function producedMessages(): int
+    {
+        return $this->producer?->producedMessages() ?? 0;
+    }
+
+    /** Get the delivery failure of a message queued on this connection after the given number of messages, if Kafka did not deliver one of them. */
+    public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed
+    {
+        return $this->producer?->failedDeliveryAfter($producedMessages);
     }
 
     /** Set a callback for the delivery report of each produced message. */

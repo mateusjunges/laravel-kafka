@@ -34,6 +34,25 @@ This works both in auto commit mode and in [manual commit](../advanced-usage/man
 
 Failed messages can be retried before they are handled as failed. After that, they can also be sent to a dead letter queue, or skipped.
 
+## Messages published by the handler
+
+Delivering the messages a handler publishes is part of handling a message. Once the handler returns, the consumer waits until they are delivered. When one of them can't be delivered, the message fails as if the handler had thrown a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, so its offset is not committed while the messages it published are lost. This happens when Kafka rejects a message, for instance because its topic name is invalid, the application is not allowed to write to that topic or the message is too large, and when the messages are not delivered within the flush timeout of their connection. The `getCode` method of the exception returns the librdkafka error.
+
+The failed message is then retried, sent to the dead letter queue, skipped or stops the consumer, like any other failed message. A retry calls the handler again, which publishes its messages again, including the ones delivered in a previous attempt, so their consumers may receive them twice.
+
+When the handler commits the message itself with `commit` or `commitAsync`, the messages it published are delivered first, and the commit throws the same exception when one of them can't be delivered.
+
+To keep consuming when the messages a handler publishes can't be delivered, while stopping on other failures, skip them:
+
+```php
+use Junges\Kafka\Exceptions\CouldNotPublishMessage;
+
+$consumer = \Junges\Kafka\Facades\Kafka::consumer(['orders'])
+    ->skipFailedMessages(fn (Throwable $exception) => $exception instanceof CouldNotPublishMessage)
+    ->withHandler(new OrderHandler)
+    ->build();
+```
+
 ## Retrying failed messages
 
 Failures caused by a temporary problem, such as a dependency that is briefly unavailable, can be retried with the `retryFailedMessages` method. It receives the number of retries and, optionally, the time to wait before each retry in milliseconds:

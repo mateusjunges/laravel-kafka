@@ -88,6 +88,7 @@ Behavior changes:
 - Offsets are stored after processing and committed in the background every `auto.commit.interval.ms`, and when the consumer stops.
 - The consumer is closed whenever `consume()` returns, so `getAssignedPartitions()` returns an empty array afterwards.
 - A message that can't be sent to the dead letter queue stops the consumer without committing its offset.
+- A message whose handler publishes a message that can't be delivered fails with `Junges\Kafka\Exceptions\CouldNotPublishMessage`, so it is retried, sent to the dead letter queue, skipped or stops the consumer, instead of being committed. If the user relied on those messages being committed anyway, add `->skipFailedMessages(fn (Throwable $e) => $e instanceof CouldNotPublishMessage)`. Ask the user.
 
 Unchanged: `subscribe()`, `withBrokers()`, `withHandler()`, `usingDeserializer()`, `usingCommitterFactory()`, `withDlq()`, `withMiddleware()`, `withAutoCommit()`, `withManualCommit()`, `withRebalanceStrategy()`, `withOption()`, `withOptions()`, `assignPartitions()`, `beforeConsuming()`, `afterConsuming()`, `onStopConsuming()` and `build()`. The configuration callbacks stay on the consumer builder under their new names, see the callbacks section.
 
@@ -181,7 +182,7 @@ Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commi
 | `BatchCommitter`, `RetryableCommitter`, `SeekToCurrentErrorCommitter` | Removed. Use `retryFailedMessages()` or a dead letter queue for failures. |
 | Custom `KafkaMessage` implementations | `getHeaders(): array` and `getBody(): mixed`. |
 | Custom `ConsumerMessage` implementations | Add `getAttempts(): int` and `withAttempts(int $attempts): static`. |
-| Custom implementations of `Junges\Kafka\Contracts\Producer` | `produce()` returns `void` and accepts an optional `?MessageSerializer $serializer = null`, `flush()` returns `void`, and add `produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void`, which delivers the message right away and throws `CouldNotPublishMessage` when it is not delivered. |
+| Custom implementations of `Junges\Kafka\Contracts\Producer` | `produce()` returns `void` and accepts an optional `?MessageSerializer $serializer = null`, `flush()` returns `void`, and add `produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void`, which delivers the message right away and throws `CouldNotPublishMessage` when it is not delivered, `producedMessages(): int`, which counts the queued messages, and `failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed`, which returns the failure of a message queued after that count, if any. |
 | `CouldNotPublishMessage::getKafkaErrorCode()` | `getCode()` |
 | `$message->setTopicName($topic)` | `$message->onTopic($topic)` |
 | `Junges\Kafka\Handlers\RetryableHandler` and retry strategies | `retryFailedMessages()` on the builder, or `retries()` and `backoff()` on consumer classes. |

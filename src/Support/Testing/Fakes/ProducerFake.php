@@ -6,6 +6,7 @@ use Closure;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\Producer;
 use Junges\Kafka\Contracts\ProducerMessage;
+use Junges\Kafka\Events\MessageDeliveryFailed;
 
 class ProducerFake implements Producer
 {
@@ -28,6 +29,16 @@ class ProducerFake implements Producer
     public function produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void
     {
         $this->produce($message, $serializer);
+    }
+
+    public function producedMessages(): int
+    {
+        return 0;
+    }
+
+    public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed
+    {
+        return null;
     }
 
     public function flush(): void {}

@@ -27,6 +27,9 @@ class Producer implements ProducerContract
 {
     use ManagesTransactions;
 
+    /** Errors of messages purged on purpose, such as the messages of an aborted transaction, which are not delivery failures. */
+    private const array PURGE_ERRORS = [RD_KAFKA_RESP_ERR__PURGE_QUEUE, RD_KAFKA_RESP_ERR__PURGE_INFLIGHT];
+
     public bool $transactionInitialized = false;
 
     private readonly KafkaProducer $producer;
@@ -41,11 +44,22 @@ class Producer implements ProducerContract
     /** Whether messages were queued since the last flush. */
     private bool $hasQueuedMessages = false;
 
-    /** Whether a message is being delivered synchronously, so a failed delivery report is recorded for it. */
-    private bool $deliveringSynchronously = false;
+    /** How many messages were queued on this producer, which is the position of the next one. */
+    private int $producedMessages = 0;
 
-    /** The failed delivery report of the message being delivered synchronously, if any. */
-    private ?Message $synchronousDeliveryFailure = null;
+    /**
+     * The id of each message waiting for its delivery report, keyed by its position, which is passed to librdkafka
+     * as the opaque value of the message, as delivery reports don't include the message headers.
+     *
+     * @var array<int, string|null>
+     */
+    private array $awaitingDelivery = [];
+
+    /** The position of the last message, by position, Kafka did not deliver. */
+    private int $lastFailedPosition = -1;
+
+    /** The delivery failure of the last message, by position, Kafka did not deliver. */
+    private ?MessageDeliveryFailed $lastFailedDelivery = null;
 
     public function __construct(
         private readonly Config $config,
@@ -89,33 +103,24 @@ class Producer implements ProducerContract
 
     /**
      * A flush only waits until no message is left in the queue, including the messages Kafka rejected, which are
-     * only reported to the delivery report callback. Messages queued before are flushed first, so the delivery
-     * report of the given message is the only one received while it is flushed.
+     * only reported to the delivery report callback, so the delivery report of the message is checked as well.
      *
      * {@inheritDoc}
      */
     public function produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void
     {
+        $producedMessages = $this->producedMessages;
+
+        $this->produce($message, $serializer);
         $this->flush();
 
-        $this->deliveringSynchronously = true;
-        $this->synchronousDeliveryFailure = null;
+        $failure = $this->failedDeliveryAfter($producedMessages);
 
-        try {
-            $this->produce($message, $serializer);
-            $this->flush();
-        } finally {
-            $this->deliveringSynchronously = false;
-        }
-
-        if (! $this->synchronousDeliveryFailure instanceof Message) {
+        if (! $failure instanceof MessageDeliveryFailed) {
             return;
         }
 
-        $failure = $this->synchronousDeliveryFailure;
-        $this->synchronousDeliveryFailure = null;
-
-        $exception = CouldNotPublishMessage::deliveryFailed($failure->errstr(), $failure->err);
+        $exception = CouldNotPublishMessage::deliveryFailed($failure);
 
         $this->dispatcher->dispatch(new CouldNotPublishMessageEvent(
             $exception->getCode(),
@@ -125,6 +130,18 @@ class Producer implements ProducerContract
         ));
 
         throw $exception;
+    }
+
+    /** {@inheritDoc} */
+    public function producedMessages(): int
+    {
+        return $this->producedMessages;
+    }
+
+    /** {@inheritDoc} */
+    public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed
+    {
+        return $this->lastFailedPosition >= $producedMessages ? $this->lastFailedDelivery : null;
     }
 
     /** {@inheritDoc} */
@@ -191,16 +208,19 @@ class Producer implements ProducerContract
 
     private function produceMessage(ProducerTopic $topic, ProducerMessage $message): void
     {
+        $position = $this->producedMessages;
+
         $topic->producev(
             partition: $message->getPartition(),
             msgflags: RD_KAFKA_MSG_F_BLOCK,
             payload: $message->getBody(),
             key: $message->getKey(),
             headers: $headers = $message->getHeaders(),
-            // Delivery reports don't include the message headers, so the message
-            // id is passed along as the opaque value, to be reported on failures.
-            msg_opaque: $headers[$this->messageIdKey] ?? null,
+            msg_opaque: (string) $position,
         );
+
+        $this->awaitingDelivery[$position] = $headers[$this->messageIdKey] ?? null;
+        $this->producedMessages++;
 
         $this->dispatcher->dispatch(new MessagePublished($message, $this->config->getConnectionName()));
     }
@@ -225,24 +245,29 @@ class Producer implements ProducerContract
 
     private function handleDeliveryReport(Message $message): void
     {
+        $position = is_numeric($message->opaque) ? (int) $message->opaque : null;
+        $messageIdentifier = $position !== null && array_key_exists($position, $this->awaitingDelivery)
+            ? $this->awaitingDelivery[$position]
+            : $message->headers[$this->messageIdKey] ?? null;
+
+        if ($position !== null) {
+            unset($this->awaitingDelivery[$position]);
+        }
+
         if ($message->err === RD_KAFKA_RESP_ERR_NO_ERROR) {
             $this->dispatcher->dispatch(new MessageDelivered(
                 topic: $message->topic_name,
                 partition: $message->partition,
                 offset: $message->offset,
                 key: $message->key,
-                messageIdentifier: $message->opaque ?? $message->headers[$this->messageIdKey] ?? null,
+                messageIdentifier: $messageIdentifier,
                 connection: $this->config->getConnectionName(),
             ));
 
             return;
         }
 
-        if ($this->deliveringSynchronously) {
-            $this->synchronousDeliveryFailure = $message;
-        }
-
-        $this->dispatcher->dispatch(new MessageDeliveryFailed(
+        $failure = new MessageDeliveryFailed(
             topic: $message->topic_name,
             partition: $message->partition,
             key: $message->key,
@@ -250,8 +275,15 @@ class Producer implements ProducerContract
             headers: $message->headers ?? [],
             errorCode: $message->err,
             error: $message->errstr(),
-            messageIdentifier: $message->opaque ?? $message->headers[$this->messageIdKey] ?? null,
+            messageIdentifier: $messageIdentifier,
             connection: $this->config->getConnectionName(),
-        ));
+        );
+
+        if ($position !== null && $position > $this->lastFailedPosition && ! in_array($message->err, self::PURGE_ERRORS, true)) {
+            $this->lastFailedPosition = $position;
+            $this->lastFailedDelivery = $failure;
+        }
+
+        $this->dispatcher->dispatch($failure);
     }
 }

@@ -22,6 +22,12 @@ trait ProcessesMessages
     /** Send a failed message to the dead letter queue. */
     abstract private function sendToDeadLetterQueue(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage): void;
 
+    /** Pass a message to the handler. */
+    private function runHandler(ConsumerMessage $message): void
+    {
+        $this->config->getHandler()->handle($message, $this);
+    }
+
     /** Log an error about a message. Only messages received from Kafka can be logged. */
     private function logError(?Message $kafkaMessage, Throwable $throwable, string $prefix = 'ERROR'): void {}
 
@@ -43,7 +49,7 @@ trait ProcessesMessages
                 function (int $attempt) use ($message, &$handledMessage): void {
                     $handledMessage = $message->withAttempts($attempt);
 
-                    $this->config->getHandler()->handle($handledMessage, $this);
+                    $this->runHandler($handledMessage);
                 },
                 $this->config->getFailedMessageRetrySleep(),
                 function (Throwable $throwable) use ($kafkaMessage, &$handledMessage): bool {

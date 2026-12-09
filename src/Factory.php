@@ -104,6 +104,16 @@ class Factory implements Manager
         }
     }
 
+    /**
+     * Get how many messages were queued on each connection used so far.
+     *
+     * @return array<string, int>
+     */
+    public function producedMessages(): array
+    {
+        return array_map(fn (Connection $connection) => $connection->producedMessages(), $this->connections);
+    }
+
     /** {@inheritDoc} */
     public function getDefaultConnection(): string
     {
