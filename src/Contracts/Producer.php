@@ -11,6 +11,13 @@ interface Producer
     public function produce(ProducerMessage $message, ?MessageSerializer $serializer = null): void;
 
     /**
+     * Deliver the given message to Kafka right away, waiting until Kafka acknowledges it.
+     *
+     * @throws \Junges\Kafka\Exceptions\CouldNotPublishMessage when the message is not delivered.
+     */
+    public function produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void;
+
+    /**
      * Wait until every queued message is delivered to Kafka.
      *
      * @throws \Junges\Kafka\Exceptions\CouldNotPublishMessage

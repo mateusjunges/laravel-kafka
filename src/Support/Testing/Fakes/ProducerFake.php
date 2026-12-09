@@ -25,6 +25,11 @@ class ProducerFake implements Producer
         }
     }
 
+    public function produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void
+    {
+        $this->produce($message, $serializer);
+    }
+
     public function flush(): void {}
 
     public function beginTransaction(int $timeoutInMilliseconds = 1000): void {}

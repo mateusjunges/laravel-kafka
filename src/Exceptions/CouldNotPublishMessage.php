@@ -9,4 +9,10 @@ class CouldNotPublishMessage extends LaravelKafkaException
     {
         return new static("Your message could not be published. Flush returned with error code $code: '$message'", $code);
     }
+
+    /** Create the exception for a message Kafka did not deliver, with the librdkafka error of its delivery report. */
+    public static function deliveryFailed(string $message, int $code): self
+    {
+        return new static("Your message could not be published. Delivery failed with error code $code: '$message'", $code);
+    }
 }

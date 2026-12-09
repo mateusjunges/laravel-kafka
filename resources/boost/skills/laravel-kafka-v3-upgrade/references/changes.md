@@ -172,7 +172,7 @@ Search for: `implements Middleware`, `withMiddleware(`.
 
 ## Committers, messages and serializers
 
-Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commitDlq(`, `BatchCommitter`, `RetryableCommitter`, `SeekToCurrentErrorCommitter`, `implements ConsumerMessage`, `implements ProducerMessage`, `implements KafkaMessage`, `implements MessageDeserializer`, `getKafkaErrorCode(`, `setTopicName(`, `RetryableHandler`, `RetryStrategy`, `Retryable`, `Sleeper`.
+Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commitDlq(`, `BatchCommitter`, `RetryableCommitter`, `SeekToCurrentErrorCommitter`, `implements ConsumerMessage`, `implements ProducerMessage`, `implements KafkaMessage`, `implements MessageDeserializer`, `implements \Junges\Kafka\Contracts\Producer`, `getKafkaErrorCode(`, `setTopicName(`, `RetryableHandler`, `RetryStrategy`, `Retryable`, `Sleeper`.
 
 | v2 | v3 |
 | --- | --- |
@@ -181,6 +181,7 @@ Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commi
 | `BatchCommitter`, `RetryableCommitter`, `SeekToCurrentErrorCommitter` | Removed. Use `retryFailedMessages()` or a dead letter queue for failures. |
 | Custom `KafkaMessage` implementations | `getHeaders(): array` and `getBody(): mixed`. |
 | Custom `ConsumerMessage` implementations | Add `getAttempts(): int` and `withAttempts(int $attempts): static`. |
+| Custom implementations of `Junges\Kafka\Contracts\Producer` | `produce()` returns `void` and accepts an optional `?MessageSerializer $serializer = null`, `flush()` returns `void`, and add `produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void`, which delivers the message right away and throws `CouldNotPublishMessage` when it is not delivered. |
 | `CouldNotPublishMessage::getKafkaErrorCode()` | `getCode()` |
 | `$message->setTopicName($topic)` | `$message->onTopic($topic)` |
 | `Junges\Kafka\Handlers\RetryableHandler` and retry strategies | `retryFailedMessages()` on the builder, or `retries()` and `backoff()` on consumer classes. |

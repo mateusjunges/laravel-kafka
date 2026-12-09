@@ -643,7 +643,7 @@ class Consumer implements ConsumerContract
 
     /**
      * Send a failed message to the dead letter queue, with its original payload, key and headers. The
-     * message is flushed right away, so its offset is only stored once the dead letter queue has it.
+     * message is delivered right away, so its offset is only stored once the dead letter queue has it.
      *
      * @throws \Junges\Kafka\Exceptions\CouldNotPublishMessage
      */
@@ -658,8 +658,7 @@ class Consumer implements ConsumerContract
             ->withKey($message->key)
             ->withHeaders($headers);
 
-        $this->deadLetterQueueProducer->produce($deadLetter);
-        $this->deadLetterQueueProducer->flush();
+        $this->deadLetterQueueProducer->produceSync($deadLetter);
 
         $this->dispatcher->dispatch(new MessageSentToDLQ(
             $consumerMessage,

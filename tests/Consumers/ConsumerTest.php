@@ -37,6 +37,7 @@ use RdKafka\Message;
 use RdKafka\Producer as KafkaProducer;
 use RdKafka\ProducerTopic;
 use RdKafka\TopicPartition;
+use ReflectionMethod;
 use RuntimeException;
 use Throwable;
 
@@ -1401,6 +1402,50 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer = new Consumer($this->configForFailingHandler(dlq: 'test-topic-dlq'), new JsonDeserializer);
 
         $this->expectException(CouldNotPublishMessage::class);
+
+        $consumer->consume();
+    }
+
+    #[Test]
+    public function it_does_not_store_the_offset_when_the_dlq_rejects_the_message(): void
+    {
+        $mockedTopic = m::mock(KafkaConsumerTopic::class);
+        $mockedTopic->shouldNotReceive('offsetStore');
+
+        $mockedKafkaConsumer = $this->mockKafkaConsumer();
+        $mockedKafkaConsumer->shouldReceive('subscribe')->andReturnSelf();
+        $mockedKafkaConsumer->shouldReceive('consume')->once()->andReturn($this->makeMessage('failing', offset: 0));
+        $mockedKafkaConsumer->shouldReceive('newTopic')->andReturn($mockedTopic);
+
+        $this->app->bind(KafkaConsumer::class, fn () => $mockedKafkaConsumer);
+
+        $producerTopic = m::mock(ProducerTopic::class);
+        $producerTopic->shouldReceive('producev')->once();
+
+        // The flush succeeds, as no message is left in the queue, but the delivery report says Kafka rejected it.
+        $consumer = null;
+        $kafkaProducer = m::mock(KafkaProducer::class);
+        $kafkaProducer->shouldReceive('newTopic')->with('test-topic-dlq')->andReturn($producerTopic);
+        $kafkaProducer->shouldReceive('poll');
+        $kafkaProducer->shouldReceive('flush')->andReturnUsing(function () use (&$consumer) {
+            $rejected = new Message;
+            $rejected->err = RD_KAFKA_RESP_ERR_TOPIC_AUTHORIZATION_FAILED;
+            $rejected->topic_name = 'test-topic-dlq';
+            $rejected->partition = 0;
+            $rejected->headers = [];
+
+            $producer = $this->getPropertyWithReflection('deadLetterQueueProducer', $consumer);
+            (new ReflectionMethod($producer, 'handleDeliveryReport'))->invoke($producer, $rejected);
+
+            return RD_KAFKA_RESP_ERR_NO_ERROR;
+        });
+
+        $this->app->bind(KafkaProducer::class, fn () => $kafkaProducer);
+
+        $consumer = new Consumer($this->configForFailingHandler(maxMessages: 1, dlq: 'test-topic-dlq'), new JsonDeserializer);
+
+        $this->expectException(CouldNotPublishMessage::class);
+        $this->expectExceptionCode(RD_KAFKA_RESP_ERR_TOPIC_AUTHORIZATION_FAILED);
 
         $consumer->consume();
     }
