@@ -3,12 +3,10 @@
 namespace Junges\Kafka\Tests;
 
 use Junges\Kafka\Contracts\ConsumerMessage;
-use Junges\Kafka\Logger;
 use Junges\Kafka\Producers\Producer;
 use Junges\Kafka\Providers\LaravelKafkaServiceProvider;
 use Mockery as m;
 use Orchestra\Testbench\TestCase as Orchestra;
-use Override;
 use RdKafka\Conf;
 use RdKafka\KafkaConsumer;
 use RdKafka\KafkaConsumerTopic;
@@ -19,14 +17,6 @@ use ReflectionClass;
 
 abstract class LaravelKafkaTestCase extends Orchestra
 {
-    #[Override]
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        app()->instance(Logger::class, $this->getMockedLogger());
-    }
-
     public function getEnvironmentSetUp($app): void
     {
         $app['config']->set('kafka.connections.default', [
@@ -184,14 +174,5 @@ abstract class LaravelKafkaTestCase extends Orchestra
             'offset' => $message->offset,
             'timestamp' => $message->timestamp,
         ]);
-    }
-
-    private function getMockedLogger(): m\MockInterface|m\LegacyMockInterface|null
-    {
-        return m::mock(Logger::class)
-            ->shouldReceive('error')
-            ->withAnyArgs()
-            ->andReturn()
-            ->getMock();
     }
 }

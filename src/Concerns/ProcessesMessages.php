@@ -28,9 +28,6 @@ trait ProcessesMessages
         $this->config->getHandler()->handle($message, $this);
     }
 
-    /** Log an error about a message. Only messages received from Kafka can be logged. */
-    private function logError(?Message $kafkaMessage, Throwable $throwable, string $prefix = 'ERROR'): void {}
-
     /**
      * The handler is called again while it fails and has retries left, waiting for the backoff between
      * attempts, with a copy of the message holding the attempt number. Retries stop early when the
@@ -53,12 +50,10 @@ trait ProcessesMessages
                     $this->runHandler($handledMessage);
                 },
                 $this->config->getFailedMessageRetrySleep(),
-                function (Throwable $throwable) use ($kafkaMessage, &$handledMessage): bool {
+                function (Throwable $throwable) use (&$handledMessage): bool {
                     if ($throwable instanceof ConsumerException || $this->stopRequested || ! $this->config->shouldRetryFailedMessage($throwable)) {
                         return false;
                     }
-
-                    $this->logError($kafkaMessage, $throwable, 'RETRY');
 
                     $this->dispatcher->dispatch(new RetryingMessage($handledMessage, $throwable, $this));
 
@@ -85,7 +80,6 @@ trait ProcessesMessages
      */
     private function handleFailedMessage(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage = null): void
     {
-        $this->logError($kafkaMessage, $throwable);
         report($throwable);
 
         $this->dispatcher->dispatch(new MessageFailed($message, $throwable, $this));
@@ -93,7 +87,6 @@ trait ProcessesMessages
         try {
             $this->config->getHandler()->failed($message, $throwable);
         } catch (Throwable $callbackException) {
-            $this->logError($kafkaMessage, $callbackException, 'FAILURE_CALLBACK');
             report($callbackException);
         }
 

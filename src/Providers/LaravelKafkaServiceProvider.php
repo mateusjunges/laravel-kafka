@@ -10,13 +10,11 @@ use Junges\Kafka\Console\Commands\ConsumerCommand;
 use Junges\Kafka\Console\Commands\MakeConsumerCommand;
 use Junges\Kafka\Console\Commands\RestartConsumersCommand;
 use Junges\Kafka\Contracts\ConsumerMessage;
-use Junges\Kafka\Contracts\Logger as LoggerContract;
 use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Contracts\MessageDeserializer;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Factory;
-use Junges\Kafka\Logger;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Message\Deserializers\JsonDeserializer;
 use Junges\Kafka\Message\Message;
@@ -65,8 +63,6 @@ class LaravelKafkaServiceProvider extends ServiceProvider
         $this->app->singleton(Factory::class);
 
         $this->app->alias(Factory::class, Manager::class);
-
-        $this->app->singleton(LoggerContract::class, Logger::class);
     }
 
     /**

@@ -3,7 +3,7 @@ title: Handling failed messages
 weight: 6
 ---
 
-When a message handler throws an exception, the exception is logged and reported through the Laravel exception handler. What happens to the message next depends on how the consumer is configured.
+When a message handler throws an exception, the exception is reported through the Laravel exception handler, so it is logged according to the logging configuration of your application. What happens to the message next depends on how the consumer is configured.
 
 ```+parse
 <x-sponsors.request-sponsor/>

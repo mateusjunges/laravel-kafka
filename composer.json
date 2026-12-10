@@ -5,7 +5,6 @@
     "require": {
         "php": "^8.3|^8.4|^8.5",
         "ext-rdkafka": "^6.0",
-        "monolog/monolog": "^3",
         "mateusjunges/avro-serde-php": "^3.0",
         "illuminate/support": "^12.0|^13.0",
         "illuminate/contracts": "^12.0|^13.0"

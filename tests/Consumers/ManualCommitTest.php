@@ -3,11 +3,11 @@
 namespace Junges\Kafka\Tests\Consumers;
 
 use Exception;
+use Illuminate\Support\Facades\Exceptions;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Consumers\Consumer;
 use Junges\Kafka\Consumers\MessageHandler;
 use Junges\Kafka\Contracts\ConsumerMessage;
-use Junges\Kafka\Contracts\Logger;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Message\Deserializers\JsonDeserializer;
@@ -581,8 +581,7 @@ final class ManualCommitTest extends LaravelKafkaTestCase
         $this->app->bind(KafkaConsumer::class, fn () => $mockedKafkaConsumer);
         $this->mockProducer();
 
-        $logger = m::spy(Logger::class);
-        $this->app->instance(Logger::class, $logger);
+        Exceptions::fake();
 
         $caught = null;
 
@@ -611,7 +610,7 @@ final class ManualCommitTest extends LaravelKafkaTestCase
         $consumer->consume();
 
         $this->assertSame($commitFailure, $caught);
-        $logger->shouldNotHaveReceived('error');
+        Exceptions::assertNothingReported();
     }
 
     #[Test]
@@ -889,8 +888,7 @@ final class ManualCommitTest extends LaravelKafkaTestCase
 
         $this->app->bind(KafkaConsumer::class, fn () => $mockedKafkaConsumer);
 
-        $logger = m::spy(Logger::class);
-        $this->app->instance(Logger::class, $logger);
+        Exceptions::fake();
 
         $config = new Config(
             broker: 'broker',
@@ -909,7 +907,8 @@ final class ManualCommitTest extends LaravelKafkaTestCase
             $this->assertSame($commitFailure, $exception->getPrevious());
         }
 
-        // The commit error is logged once, as the failure of the message being handled.
-        $logger->shouldHaveReceived('error')->once()->with($message, $commitFailure, 'ERROR');
+        // The commit error is reported once, as the failure of the message being handled.
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(fn (\RdKafka\Exception $exception) => $exception === $commitFailure);
     }
 }
