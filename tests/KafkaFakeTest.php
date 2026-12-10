@@ -316,8 +316,31 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
 
         $consumer->consume();
 
-        $this->assertEquals($messages, $consumedMessages);
+        $this->assertSame([['test'], ['test2']], array_map(fn (ConsumerMessage $message) => $message->getBody(), $consumedMessages));
+        $this->assertSame(['test-topic', 'test-topic-2'], array_map(fn (ConsumerMessage $message) => $message->getTopicName(), $consumedMessages));
         $this->assertEquals(count($messages), $consumer->consumedMessagesCount());
+    }
+
+    #[Test]
+    public function fake_consumers_give_messages_without_an_id_one_like_real_consumers(): void
+    {
+        Kafka::fake();
+        Kafka::shouldReceiveMessages([
+            new ConsumedMessage('orders', 0, [], ['first'], null, 0),
+            new ConsumedMessage('orders', 0, ['laravel-kafka::message-id' => 'given-id'], ['second'], null, 1),
+        ]);
+
+        $identifiers = [];
+
+        Kafka::consumer(['orders'])
+            ->withHandler(function (ConsumerMessage $message) use (&$identifiers) {
+                $identifiers[] = $message->getMessageIdentifier();
+            })
+            ->build()
+            ->consume();
+
+        $this->assertTrue(Str::isUuid($identifiers[0]));
+        $this->assertSame('given-id', $identifiers[1]);
     }
 
     #[Test]

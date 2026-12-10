@@ -3,6 +3,7 @@
 namespace Junges\Kafka\Support\Testing\Fakes;
 
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Str;
 use Junges\Kafka\Concerns\ProcessesMessages;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Consumers\StopReason;
@@ -173,6 +174,8 @@ class ConsumerFake implements Consumer
 
         $this->messageCounter->add();
 
+        $message = $this->withMessageIdentifier($message);
+
         $this->dispatcher->dispatch(new StartedConsumingMessage($message, $this));
 
         $this->processMessage($message);
@@ -180,6 +183,26 @@ class ConsumerFake implements Consumer
         foreach ($this->config->getAfterConsumingCallbacks() as $callback) {
             $callback($this);
         }
+    }
+
+    /** Like a real consumer, give the message an id when it has none, so handlers can rely on it. */
+    private function withMessageIdentifier(ConsumerMessage $message): ConsumerMessage
+    {
+        $idKey = config('kafka.message_id_key');
+
+        if (array_key_exists($idKey, $message->getHeaders())) {
+            return $message;
+        }
+
+        return app(ConsumerMessage::class, [
+            'topicName' => $message->getTopicName(),
+            'partition' => $message->getPartition(),
+            'headers' => [...$message->getHeaders(), $idKey => Str::uuid()->toString()],
+            'body' => $message->getBody(),
+            'key' => $message->getKey(),
+            'offset' => $message->getOffset(),
+            'timestamp' => $message->getTimestamp(),
+        ]);
     }
 
     /** Faked consumers don't publish to the dead letter queue, they only dispatch the event. */
