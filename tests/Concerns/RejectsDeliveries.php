@@ -18,14 +18,22 @@ trait RejectsDeliveries
     /**
      * Mock the Kafka producers, which reject the given number of messages published to the topic when they are
      * flushed, reporting their delivery to the producer of their connection, as librdkafka does while flushing.
-     * A flush that does not succeed returns the given error without reporting anything, like a timeout.
+     * A flush that does not succeed returns the given error without reporting anything, like a timeout. A list of
+     * results sets the result of each producer, in the order they are created, and the following ones succeed.
+     *
+     * @param  int|list<int>  $flushResult
      */
-    protected function rejectNextDeliveriesTo(string $topic, int $times = 1, int $flushResult = RD_KAFKA_RESP_ERR_NO_ERROR): void
+    protected function rejectNextDeliveriesTo(string $topic, int $times = 1, int|array $flushResult = RD_KAFKA_RESP_ERR_NO_ERROR): void
     {
         $this->rejections[$topic] = $times;
+        $flushResults = is_array($flushResult) ? $flushResult : null;
 
-        $this->app->bind(KafkaProducer::class, function () use ($flushResult) {
+        $this->app->bind(KafkaProducer::class, function () use ($flushResult, &$flushResults) {
             $queued = [];
+
+            if ($flushResults !== null) {
+                $flushResult = array_shift($flushResults) ?? RD_KAFKA_RESP_ERR_NO_ERROR;
+            }
 
             $producer = m::mock(KafkaProducer::class);
             $producer->shouldReceive('poll');

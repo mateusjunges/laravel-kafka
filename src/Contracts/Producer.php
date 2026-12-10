@@ -23,13 +23,16 @@ interface Producer
     public function producedMessages(): int;
 
     /**
-     * Get and forget the delivery failures of the messages queued after the given number of messages, in the order they
-     * were queued, so each failure is thrown or reported only once. The messages published in a transaction are not
-     * tracked, as committing the transaction fails when one of them is not delivered.
+     * Get and forget the delivery failures of the messages queued from the given position, the number of messages queued
+     * before them, until the given one, in the order they were queued, so each failure is thrown or reported only once.
+     * The messages published in a transaction are not tracked, as committing the transaction fails when one of them is
+     * not delivered.
+     *
+     * @internal
      *
      * @return list<MessageDeliveryFailed>
      */
-    public function pullFailedDeliveries(int $producedMessages = 0): array;
+    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array;
 
     /**
      * Wait until every queued message is delivered to Kafka.

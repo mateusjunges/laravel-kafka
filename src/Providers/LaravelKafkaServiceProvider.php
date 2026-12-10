@@ -15,7 +15,6 @@ use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Contracts\MessageDeserializer;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\ProducerMessage;
-use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Factory;
 use Junges\Kafka\Logger;
 use Junges\Kafka\Message\ConsumedMessage;
@@ -72,8 +71,8 @@ class LaravelKafkaServiceProvider extends ServiceProvider
 
     /**
      * There is nothing left to handle an exception at this point, so flush
-     * errors are reported instead of thrown, along with the messages
-     * Kafka did not deliver that were not thrown by anything else.
+     * errors are reported instead of thrown. Flushing reports the
+     * messages Kafka did not deliver as well.
      */
     private function flushProducers(Container $app): void
     {
@@ -81,16 +80,10 @@ class LaravelKafkaServiceProvider extends ServiceProvider
             return;
         }
 
-        $kafka = $app->make(Factory::class);
-
         try {
-            $kafka->flush();
+            $app->make(Factory::class)->flush();
         } catch (Throwable $exception) {
             report($exception);
-        }
-
-        foreach ($kafka->pullFailedDeliveries() as $failure) {
-            report(CouldNotPublishMessage::deliveryFailed($failure));
         }
     }
 

@@ -206,13 +206,15 @@ class Connection
     }
 
     /**
-     * Get and forget the delivery failures of the messages queued on this connection after the given number of messages.
+     * Get and forget the delivery failures of the messages queued on this connection from the given position until the given one.
+     *
+     * @internal
      *
      * @return list<MessageDeliveryFailed>
      */
-    public function pullFailedDeliveries(int $producedMessages = 0): array
+    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
     {
-        return $this->producer?->pullFailedDeliveries($producedMessages) ?? [];
+        return $this->producer?->pullFailedDeliveries($from, $until) ?? [];
     }
 
     /** Set a callback for the delivery report of each produced message. */

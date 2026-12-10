@@ -36,7 +36,7 @@ Failed messages can be retried before they are handled as failed. After that, th
 
 ## Messages published by the handler
 
-Delivering the messages a handler publishes is part of handling a message. Once the handler returns, the consumer waits until they are delivered. When Kafka does not deliver one of them, for instance because its topic name is invalid, the application is not allowed to write to that topic, the message is too large or it was not acknowledged within the `message.timeout.ms` producer option, the message fails as if the handler had thrown a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, so its offset is not committed while the messages it published are lost. The `getCode` method of the exception returns the librdkafka error.
+Delivering the messages a handler publishes is part of handling a message. Once the handler returns, the consumer waits until they are delivered. When Kafka does not deliver one of them, for instance because its topic name is invalid, the application is not allowed to write to that topic, the message is too large or it was not acknowledged within the `message.timeout.ms` producer option, the message fails as if the handler had thrown a `Junges\Kafka\Exceptions\MessageNotDelivered` exception, which extends `CouldNotPublishMessage`, so its offset is not committed while the messages it published are lost. The `getCode` method of the exception returns the librdkafka error.
 
 The failed message is then retried, sent to the dead letter queue, skipped or stops the consumer, like any other failed message. A retry calls the handler again, which publishes its messages again, including the ones delivered in a previous attempt, so their consumers may receive them twice.
 

@@ -17,6 +17,7 @@ use Junges\Kafka\Events\MessagePublished;
 use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
+use Junges\Kafka\Exceptions\MessageNotDelivered;
 use RdKafka\Conf;
 use RdKafka\Message;
 use RdKafka\Producer as KafkaProducer;
@@ -110,7 +111,7 @@ class Producer implements ProducerContract
             return;
         }
 
-        $exception = CouldNotPublishMessage::deliveryFailed(end($failures));
+        $exception = new MessageNotDelivered(end($failures));
 
         $this->dispatcher->dispatch(new CouldNotPublishMessageEvent(
             $exception->getCode(),
@@ -129,11 +130,11 @@ class Producer implements ProducerContract
     }
 
     /** {@inheritDoc} */
-    public function pullFailedDeliveries(int $producedMessages = 0): array
+    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
     {
         $failures = array_filter(
             $this->failedDeliveries,
-            fn (int $position) => $position >= $producedMessages,
+            fn (int $position) => $position >= $from && ($until === null || $position < $until),
             ARRAY_FILTER_USE_KEY,
         );
 

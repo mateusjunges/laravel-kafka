@@ -35,7 +35,7 @@ class ProducerFake implements Producer
         return 0;
     }
 
-    public function pullFailedDeliveries(int $producedMessages = 0): array
+    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
     {
         return [];
     }

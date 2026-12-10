@@ -2,14 +2,18 @@
 
 namespace Junges\Kafka\Tests\Consumers;
 
+use Illuminate\Contracts\Queue\Job;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\Events\MessageConsumed;
 use Junges\Kafka\Events\MessageFailed;
 use Junges\Kafka\Events\MessageSkipped;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
+use Junges\Kafka\Exceptions\MessageNotDelivered;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Tests\Concerns\RejectsDeliveries;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
@@ -64,7 +68,53 @@ final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
         $this->app->terminate();
 
         Exceptions::assertReportedCount(1);
-        Exceptions::assertReported(CouldNotPublishMessage::class);
+        Exceptions::assertReported(MessageNotDelivered::class);
+    }
+
+    #[Test]
+    public function a_job_processed_while_handling_a_message_does_not_report_the_messages_the_handler_published(): void
+    {
+        Exceptions::fake();
+
+        $this->rejectNextDeliveriesTo('invoices');
+        $this->consumeOneMessage(storesOffset: false);
+
+        try {
+            Kafka::consumer(['orders'])
+                ->stopAfterMessages(1)
+                ->withHandler(function () {
+                    Kafka::publish('invoices')->withBody(['order' => 1])->send();
+
+                    // Like a job the handler dispatches to the sync queue, which flushes the producers once processed.
+                    event(new JobProcessed('sync', m::mock(Job::class)));
+                })
+                ->build()
+                ->consume();
+
+            $this->fail('The published message was rejected, so the consumer should stop.');
+        } catch (ConsumerException $exception) {
+            $this->assertInstanceOf(MessageNotDelivered::class, $exception->getPrevious());
+        }
+
+        Exceptions::assertReportedCount(1);
+    }
+
+    #[Test]
+    public function rejections_of_messages_published_outside_of_the_handler_are_reported_once_the_message_is_handled(): void
+    {
+        Exceptions::fake();
+        Event::listen(MessageConsumed::class, fn () => Kafka::publish('invoices')->withBody(['order' => 1])->send());
+
+        $this->rejectNextDeliveriesTo('invoices');
+        $this->consumeOneMessage(storesOffset: true);
+
+        Kafka::consumer(['orders'])
+            ->stopAfterMessages(1)
+            ->withHandler(fn () => null)
+            ->build()
+            ->consume();
+
+        Exceptions::assertReported(fn (MessageNotDelivered $exception) => $exception->failure->topic === 'invoices');
     }
 
     #[Test]
@@ -199,6 +249,8 @@ final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
     #[Test]
     public function rejections_of_messages_queued_before_handling_do_not_fail_the_message(): void
     {
+        Exceptions::fake();
+
         $this->rejectNextDeliveriesTo('invoices');
         $this->consumeOneMessage(storesOffset: true);
 
@@ -211,7 +263,9 @@ final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
             ->build()
             ->consume();
 
-        $this->assertCount(1, Kafka::connection()->pullFailedDeliveries(), 'The rejection is left to be reported when the application terminates.');
+        // The message is stored, as asserted by the mocked consumer, and the rejection is reported instead.
+        Exceptions::assertReportedCount(1);
+        Exceptions::assertReported(MessageNotDelivered::class);
     }
 
     /** Mock the Kafka consumer to receive a single message from the "orders" topic. */
