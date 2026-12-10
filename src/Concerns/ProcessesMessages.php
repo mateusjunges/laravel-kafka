@@ -22,7 +22,7 @@ trait ProcessesMessages
     /** Send a failed message to the dead letter queue. */
     abstract private function sendToDeadLetterQueue(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage): void;
 
-    /** Pass a message to the handler. */
+    /** Pass a message to the handler. The consumer overrides it to deliver the messages the handler publishes. */
     private function runHandler(ConsumerMessage $message): void
     {
         $this->config->getHandler()->handle($message, $this);
@@ -35,7 +35,8 @@ trait ProcessesMessages
      * The handler is called again while it fails and has retries left, waiting for the backoff between
      * attempts, with a copy of the message holding the attempt number. Retries stop early when the
      * consumer is asked to stop consuming, or when the exception does not match the retry condition
-     * given to the consumer builder.
+     * given to the consumer builder. A ConsumerException, thrown when the consumer can't go on, stops
+     * it right away, without retrying the message or handling it as failed.
      *
      * @throws ConsumerException
      */
@@ -53,7 +54,7 @@ trait ProcessesMessages
                 },
                 $this->config->getFailedMessageRetrySleep(),
                 function (Throwable $throwable) use ($kafkaMessage, &$handledMessage): bool {
-                    if ($this->stopRequested || ! $this->config->shouldRetryFailedMessage($throwable)) {
+                    if ($throwable instanceof ConsumerException || $this->stopRequested || ! $this->config->shouldRetryFailedMessage($throwable)) {
                         return false;
                     }
 
@@ -66,6 +67,8 @@ trait ProcessesMessages
             );
 
             $this->dispatcher->dispatch(new MessageConsumed($handledMessage, $this));
+        } catch (ConsumerException $exception) {
+            throw $exception;
         } catch (Throwable $throwable) {
             // The failed message is the one the handler last received.
             $this->handleFailedMessage($handledMessage ?? $message, $throwable, $kafkaMessage);

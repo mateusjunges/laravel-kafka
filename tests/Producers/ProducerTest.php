@@ -90,7 +90,7 @@ final class ProducerTest extends LaravelKafkaTestCase
         $failed->key = 'order-1';
         $failed->payload = '{"id":1}';
         $failed->headers = [];
-        $failed->opaque = '0';
+        $failed->opaque = '0:'.$message->getMessageIdentifier();
 
         $this->reportDelivery($producer, $failed);
 
@@ -119,13 +119,28 @@ final class ProducerTest extends LaravelKafkaTestCase
         $this->assertSame(4, $producer->producedMessages());
         $this->assertNull($producer->failedDeliveryAfter(0));
 
-        // The message at position 1 fails, then the purged message at position 3, which is not a failure.
         $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, position: 1));
-        $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR__PURGE_QUEUE, position: 3));
 
         $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $producer->failedDeliveryAfter(0)?->errorCode);
         $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $producer->failedDeliveryAfter(1)?->errorCode);
         $this->assertNull($producer->failedDeliveryAfter(2), 'Failures of messages queued before the given position are ignored.');
+    }
+
+    #[Test]
+    public function it_does_not_track_the_failures_of_messages_published_in_transactions(): void
+    {
+        Event::fake();
+        $this->mockKafkaProducer();
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+        $producer->transactionInitialized = true;
+        $producer->produce(Message::create('test-topic'));
+
+        // Committing the transaction fails instead, and the message of an aborted transaction fails as well.
+        $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR__MSG_TIMED_OUT));
+
+        $this->assertNull($producer->failedDeliveryAfter(0));
+        Event::assertDispatched(MessageDeliveryFailed::class);
     }
 
     #[Test]
@@ -144,7 +159,7 @@ final class ProducerTest extends LaravelKafkaTestCase
         $delivered->offset = 42;
         $delivered->key = 'order-1';
         $delivered->headers = [];
-        $delivered->opaque = '0';
+        $delivered->opaque = '0:'.$message->getMessageIdentifier();
 
         $this->reportDelivery($producer, $delivered);
 

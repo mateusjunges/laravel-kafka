@@ -218,7 +218,7 @@ The `kafka:consume` command follows the new default as well.
 
 With auto commit enabled, every consumer now sets the `enable.auto.offset.store` option to `false` and stores the offset of each message only after it is processed or skipped, even when set to `true` through `withOptions()`. In v2, this only happened when `stopOnFailure()` or `retryFailedMessages()` were used.
 
-Delivering the messages a handler publishes is now part of handling a message. When Kafka rejects one of them, or they are not delivered within the flush timeout of their connection, the consumed message fails like when the handler throws, with a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, so it is retried, sent to the dead letter queue, skipped or stops the consumer. In v2, the consumed message was committed even though the messages its handler published were lost. Calling `commit()` or `commitAsync()` from a handler also throws that exception when a message the handler published can't be delivered.
+Delivering the messages a handler publishes is now part of handling a message. When Kafka does not deliver one of them, the consumed message fails like when the handler throws, with a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, so it is retried, sent to the dead letter queue, skipped or stops the consumer. In v2, the consumed message was committed even though the messages its handler published were lost. Calling `commit()` or `commitAsync()` from a handler also throws that exception when a message the handler published can't be delivered.
 
 See [handling failed messages](/consuming-messages/handling-failed-messages) for details.
 

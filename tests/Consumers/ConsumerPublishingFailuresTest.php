@@ -5,10 +5,12 @@ namespace Junges\Kafka\Tests\Consumers;
 use Illuminate\Support\Facades\Event;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\Events\MessageFailed;
 use Junges\Kafka\Events\MessageSkipped;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Facades\Kafka;
+use Junges\Kafka\Producers\Producer;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use Mockery as m;
 use PHPUnit\Framework\Attributes\Test;
@@ -21,9 +23,6 @@ use ReflectionMethod;
 
 final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
 {
-    /** @var list<array{string, string|null}> The topic and opaque value of the messages queued on the producer, delivered or rejected when it is flushed. */
-    private array $queued = [];
-
     /** @var array<string, int> How many of the next messages published to each topic Kafka rejects. */
     private array $rejections = [];
 
@@ -68,6 +67,64 @@ final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
             ->consume();
 
         $this->assertSame([1, 2], $attempts);
+    }
+
+    #[Test]
+    public function a_rejected_message_published_on_another_connection_fails_the_message(): void
+    {
+        config(['kafka.connections.billing' => config('kafka.connections.default')]);
+
+        $this->rejectNextDeliveriesTo('invoices');
+        $this->consumeOneMessage(storesOffset: false);
+
+        try {
+            Kafka::consumer(['orders'])
+                ->stopAfterMessages(1)
+                ->withHandler(function () {
+                    Kafka::publish('audit')->withBody(['order' => 1])->send();
+                    Kafka::connection('billing')->publish('invoices')->withBody(['order' => 1])->send();
+                })
+                ->build()
+                ->consume();
+
+            $this->fail('The message published on the billing connection was rejected, so the consumer should stop.');
+        } catch (ConsumerException $exception) {
+            $this->assertStringContainsString('[invoices]', $exception->getPrevious()->getMessage());
+        }
+    }
+
+    #[Test]
+    public function the_consumer_stops_without_retrying_when_the_published_messages_are_not_delivered_in_time(): void
+    {
+        Event::fake([MessageFailed::class]);
+        config(['kafka.connections.default.producer' => ['flush_retries' => 1, 'flush_retry_sleep_ms' => 0]]);
+
+        $this->rejectNextDeliveriesTo('invoices', times: 0, flushResult: RD_KAFKA_RESP_ERR__TIMED_OUT);
+        $this->consumeOneMessage(storesOffset: false);
+
+        $attempts = 0;
+
+        try {
+            Kafka::consumer(['orders'])
+                ->stopAfterMessages(1)
+                ->retryFailedMessages(2)
+                ->skipFailedMessages()
+                ->withHandler(function () use (&$attempts) {
+                    $attempts++;
+
+                    Kafka::publish('invoices')->withBody(['order' => 1])->send();
+                })
+                ->build()
+                ->consume();
+
+            $this->fail('The published message was not delivered in time, so the consumer should stop.');
+        } catch (ConsumerException $exception) {
+            $this->assertInstanceOf(CouldNotPublishMessage::class, $exception->getPrevious());
+            $this->assertSame(RD_KAFKA_RESP_ERR__TIMED_OUT, $exception->getPrevious()->getCode());
+        }
+
+        $this->assertSame(1, $attempts);
+        Event::assertNotDispatched(MessageFailed::class);
     }
 
     #[Test]
@@ -138,45 +195,68 @@ final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
     }
 
     /**
-     * Mock the Kafka producer, which rejects the given number of messages published to the topic when it is flushed,
-     * reporting their delivery to the producer of the default connection, as librdkafka does while flushing.
+     * Mock the Kafka producers, which reject the given number of messages published to the topic when they are
+     * flushed, reporting their delivery to the producer of their connection, as librdkafka does while flushing.
+     * A flush that does not succeed returns the given error without reporting anything, like a timeout.
      */
-    private function rejectNextDeliveriesTo(string $topic, int $times = 1): void
+    private function rejectNextDeliveriesTo(string $topic, int $times = 1, int $flushResult = RD_KAFKA_RESP_ERR_NO_ERROR): void
     {
         $this->rejections[$topic] = $times;
 
-        $producer = m::mock(KafkaProducer::class);
-        $producer->shouldReceive('poll');
-        $producer->shouldReceive('newTopic')->andReturnUsing(function (string $name) {
-            $topic = m::mock(ProducerTopic::class);
-            $topic->shouldReceive('producev')->andReturnUsing(function (...$arguments) use ($name) {
-                $this->queued[] = [$name, $arguments[6] ?? null];
+        $this->app->bind(KafkaProducer::class, function () use ($flushResult) {
+            $queued = [];
+
+            $producer = m::mock(KafkaProducer::class);
+            $producer->shouldReceive('poll');
+            $producer->shouldReceive('newTopic')->andReturnUsing(function (string $name) use (&$queued) {
+                $topic = m::mock(ProducerTopic::class);
+                $topic->shouldReceive('producev')->andReturnUsing(function (...$arguments) use ($name, &$queued) {
+                    $queued[] = [$name, $arguments[6] ?? null];
+                });
+
+                return $topic;
             });
-
-            return $topic;
-        });
-        $producer->shouldReceive('flush')->andReturnUsing(function () {
-            foreach (array_splice($this->queued, 0) as [$name, $opaque]) {
-                $report = new Message;
-                $report->err = ($this->rejections[$name] ?? 0) > 0 ? RD_KAFKA_RESP_ERR_TOPIC_AUTHORIZATION_FAILED : RD_KAFKA_RESP_ERR_NO_ERROR;
-                $report->topic_name = $name;
-                $report->partition = 0;
-                $report->offset = 0;
-                $report->headers = [];
-                $report->opaque = $opaque;
-
-                if ($report->err !== RD_KAFKA_RESP_ERR_NO_ERROR) {
-                    $this->rejections[$name]--;
+            $producer->shouldReceive('flush')->andReturnUsing(function () use ($producer, $flushResult, &$queued) {
+                if ($flushResult !== RD_KAFKA_RESP_ERR_NO_ERROR) {
+                    return $flushResult;
                 }
 
-                $producer = Kafka::connection()->producer();
-                (new ReflectionMethod($producer, 'handleDeliveryReport'))->invoke($producer, $report);
-            }
+                foreach (array_splice($queued, 0) as [$name, $opaque]) {
+                    $report = new Message;
+                    $report->err = ($this->rejections[$name] ?? 0) > 0 ? RD_KAFKA_RESP_ERR_TOPIC_AUTHORIZATION_FAILED : RD_KAFKA_RESP_ERR_NO_ERROR;
+                    $report->topic_name = $name;
+                    $report->partition = 0;
+                    $report->offset = 0;
+                    $report->headers = [];
+                    $report->opaque = $opaque;
 
-            return RD_KAFKA_RESP_ERR_NO_ERROR;
+                    if ($report->err !== RD_KAFKA_RESP_ERR_NO_ERROR) {
+                        $this->rejections[$name]--;
+                    }
+
+                    $owner = $this->producerUsing($producer);
+                    (new ReflectionMethod($owner, 'handleDeliveryReport'))->invoke($owner, $report);
+                }
+
+                return RD_KAFKA_RESP_ERR_NO_ERROR;
+            });
+
+            return $producer;
         });
+    }
 
-        $this->app->bind(KafkaProducer::class, fn () => $producer);
+    /** Get the producer of the connection using the given Kafka producer. */
+    private function producerUsing(KafkaProducer $kafkaProducer): Producer
+    {
+        foreach (array_keys(config('kafka.connections')) as $connection) {
+            $producer = Kafka::connection($connection)->producer();
+
+            if ((fn () => $this->producer)->call($producer) === $kafkaProducer) {
+                return $producer;
+            }
+        }
+
+        $this->fail('No connection uses the Kafka producer.');
     }
 
     /** Mock the Kafka consumer to receive a single message from the "orders" topic. */

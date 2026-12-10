@@ -465,7 +465,8 @@ class Consumer implements ConsumerContract
      */
     private function runCommit(Closure $commit): void
     {
-        $this->deliverPublishedMessages();
+        $this->flushProducers();
+        $this->throwIfPublishedMessagesFailed();
 
         try {
             $commit();
@@ -635,6 +636,9 @@ class Consumer implements ConsumerContract
      * Delivering the messages the handler publishes is part of handling a message: when Kafka does not deliver
      * one of them, the attempt fails like when the handler throws, so the message is retried, sent to the dead
      * letter queue, skipped or stops the consumer, instead of being committed while its output is lost.
+     *
+     * @throws ConsumerException
+     * @throws CouldNotPublishMessage
      */
     private function runHandler(ConsumerMessage $message): void
     {
@@ -643,41 +647,44 @@ class Consumer implements ConsumerContract
         try {
             $this->config->getHandler()->handle($message, $this);
 
-            $this->deliverPublishedMessages();
+            try {
+                $this->flushProducers();
+            } catch (CouldNotPublishMessage $exception) {
+                // Messages not delivered in time are still queued, and the next message would fail the same way, as the
+                // problem lies with Kafka rather than with the message, so the consumer stops without committing it.
+                throw ConsumerException::stoppedOnFailure($message, $exception);
+            }
+
+            $this->throwIfPublishedMessagesFailed();
         } finally {
             $this->producedMessagesBeforeHandling = null;
         }
     }
 
     /**
-     * Deliver the queued messages, throwing when Kafka did not deliver one of the messages published since the
-     * handler started handling the current message. The failures of messages published before, which may be
-     * reported in the meantime, are ignored. Outside of the handler, the messages are only flushed.
+     * Throw when Kafka did not deliver one of the messages published since the handler started handling the current
+     * message. The failures of messages published before, which may be reported in the meantime, are ignored.
      *
      * @throws CouldNotPublishMessage
      */
-    private function deliverPublishedMessages(): void
+    private function throwIfPublishedMessagesFailed(): void
     {
-        $this->flushProducers();
-
-        if ($this->producedMessagesBeforeHandling === null || ! $this->producers instanceof Factory) {
+        if ($this->producedMessagesBeforeHandling === null) {
             return;
         }
 
-        foreach (array_keys($this->producers->producedMessages()) as $connection) {
-            $failure = $this->producers->connection($connection)->failedDeliveryAfter($this->producedMessagesBeforeHandling[$connection] ?? 0);
+        $failure = $this->producers?->failedDeliveryAfter($this->producedMessagesBeforeHandling);
 
-            if ($failure instanceof MessageDeliveryFailed) {
-                throw CouldNotPublishMessage::deliveryFailed($failure);
-            }
+        if ($failure instanceof MessageDeliveryFailed) {
+            throw CouldNotPublishMessage::deliveryFailed($failure);
         }
     }
 
     /**
-     * Messages published while handling a message are only queued. Flushing them before the offset
-     * is stored, or committed by the handler, makes sure they are delivered before the consumed
-     * message is committed, so they are not lost if the consumer crashes in between. Producers
-     * with nothing queued return right away, so consumers that don't publish pay nothing.
+     * Messages published while handling a message are only queued. Flushing them before the offset is stored,
+     * or committed, makes sure they are delivered before the consumed message is committed, so they are not
+     * lost if the consumer crashes in between. Producers with nothing queued return right away, so consumers
+     * that don't publish pay nothing.
      */
     private function flushProducers(): void
     {

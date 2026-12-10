@@ -23,8 +23,9 @@ interface Producer
     public function producedMessages(): int;
 
     /**
-     * Get the delivery failure of a message queued after the given number of messages, if Kafka did not deliver
-     * one of them. Messages purged on purpose, such as the messages of an aborted transaction, are not failures.
+     * Get the delivery failure of a message queued after the given number of messages, if Kafka did not deliver one of
+     * them, which is the failure of the last of them when several failed. The messages published in a transaction are
+     * not checked, as committing the transaction fails when one of them is not delivered.
      */
     public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed;
 

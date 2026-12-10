@@ -36,11 +36,15 @@ Failed messages can be retried before they are handled as failed. After that, th
 
 ## Messages published by the handler
 
-Delivering the messages a handler publishes is part of handling a message. Once the handler returns, the consumer waits until they are delivered. When one of them can't be delivered, the message fails as if the handler had thrown a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, so its offset is not committed while the messages it published are lost. This happens when Kafka rejects a message, for instance because its topic name is invalid, the application is not allowed to write to that topic or the message is too large, and when the messages are not delivered within the flush timeout of their connection. The `getCode` method of the exception returns the librdkafka error.
+Delivering the messages a handler publishes is part of handling a message. Once the handler returns, the consumer waits until they are delivered. When Kafka does not deliver one of them, for instance because its topic name is invalid, the application is not allowed to write to that topic, the message is too large or it was not acknowledged within the `message.timeout.ms` producer option, the message fails as if the handler had thrown a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, so its offset is not committed while the messages it published are lost. The `getCode` method of the exception returns the librdkafka error.
 
 The failed message is then retried, sent to the dead letter queue, skipped or stops the consumer, like any other failed message. A retry calls the handler again, which publishes its messages again, including the ones delivered in a previous attempt, so their consumers may receive them twice.
 
+When the messages are still waiting to be delivered after the flush timeout of their connection, Kafka is unavailable or too slow, and the next message would fail the same way. The consumer then stops with a `Junges\Kafka\Exceptions\ConsumerException`, without committing the message, instead of retrying it or handling it as failed.
+
 When the handler commits the message itself with `commit` or `commitAsync`, the messages it published are delivered first, and the commit throws the same exception when one of them can't be delivered.
+
+Only the messages published while the handler runs are checked. Messages published by the `failed` method of the handler, or by listeners of events such as `MessageFailed`, are delivered before the offset is stored, but a failure to deliver one of them only dispatches a `Junges\Kafka\Events\MessageDeliveryFailed` event. Messages published in a [transaction](../producing-messages/configuring-producers.md#transactions) are not checked either, as the `transaction` method already throws when one of them is not delivered.
 
 To keep consuming when the messages a handler publishes can't be delivered, while stopping on other failures, skip them:
 

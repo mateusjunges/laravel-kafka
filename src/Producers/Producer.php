@@ -27,9 +27,6 @@ class Producer implements ProducerContract
 {
     use ManagesTransactions;
 
-    /** Errors of messages purged on purpose, such as the messages of an aborted transaction, which are not delivery failures. */
-    private const array PURGE_ERRORS = [RD_KAFKA_RESP_ERR__PURGE_QUEUE, RD_KAFKA_RESP_ERR__PURGE_INFLIGHT];
-
     public bool $transactionInitialized = false;
 
     private readonly KafkaProducer $producer;
@@ -47,18 +44,10 @@ class Producer implements ProducerContract
     /** How many messages were queued on this producer, which is the position of the next one. */
     private int $producedMessages = 0;
 
-    /**
-     * The id of each message waiting for its delivery report, keyed by its position, which is passed to librdkafka
-     * as the opaque value of the message, as delivery reports don't include the message headers.
-     *
-     * @var array<int, string|null>
-     */
-    private array $awaitingDelivery = [];
-
     /** The position of the last message, by position, Kafka did not deliver. */
     private int $lastFailedPosition = -1;
 
-    /** The delivery failure of the last message, by position, Kafka did not deliver. */
+    /** The delivery failure of that message. */
     private ?MessageDeliveryFailed $lastFailedDelivery = null;
 
     public function __construct(
@@ -208,18 +197,18 @@ class Producer implements ProducerContract
 
     private function produceMessage(ProducerTopic $topic, ProducerMessage $message): void
     {
-        $position = $this->producedMessages;
+        $id = $message->getHeaders()[$this->messageIdKey] ?? null;
 
         $topic->producev(
             partition: $message->getPartition(),
             msgflags: RD_KAFKA_MSG_F_BLOCK,
             payload: $message->getBody(),
             key: $message->getKey(),
-            headers: $headers = $message->getHeaders(),
-            msg_opaque: (string) $position,
+            headers: $message->getHeaders(),
+            // The position of the message, followed by its id when it has one, tells its delivery report which message it is about.
+            msg_opaque: $id === null ? (string) $this->producedMessages : "{$this->producedMessages}:{$id}",
         );
 
-        $this->awaitingDelivery[$position] = $headers[$this->messageIdKey] ?? null;
         $this->producedMessages++;
 
         $this->dispatcher->dispatch(new MessagePublished($message, $this->config->getConnectionName()));
@@ -245,14 +234,7 @@ class Producer implements ProducerContract
 
     private function handleDeliveryReport(Message $message): void
     {
-        $position = is_numeric($message->opaque) ? (int) $message->opaque : null;
-        $messageIdentifier = $position !== null && array_key_exists($position, $this->awaitingDelivery)
-            ? $this->awaitingDelivery[$position]
-            : $message->headers[$this->messageIdKey] ?? null;
-
-        if ($position !== null) {
-            unset($this->awaitingDelivery[$position]);
-        }
+        [$position, $messageIdentifier] = explode(':', (string) $message->opaque, 2) + [1 => null];
 
         if ($message->err === RD_KAFKA_RESP_ERR_NO_ERROR) {
             $this->dispatcher->dispatch(new MessageDelivered(
@@ -279,8 +261,10 @@ class Producer implements ProducerContract
             connection: $this->config->getConnectionName(),
         );
 
-        if ($position !== null && $position > $this->lastFailedPosition && ! in_array($message->err, self::PURGE_ERRORS, true)) {
-            $this->lastFailedPosition = $position;
+        // The failures of messages published in a transaction are not tracked, as committing the transaction
+        // fails when one of them is not delivered, and the messages of an aborted transaction fail as well.
+        if (! $this->transactionInitialized && (int) $position > $this->lastFailedPosition) {
+            $this->lastFailedPosition = (int) $position;
             $this->lastFailedDelivery = $failure;
         }
 
