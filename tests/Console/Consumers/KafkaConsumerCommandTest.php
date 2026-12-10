@@ -3,11 +3,16 @@
 namespace Junges\Kafka\Tests\Console\Consumers;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
+use Junges\Kafka\Events\MessageConsumed;
+use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Tests\Fakes\FakeKafkaConsumer;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Throwable;
 
 final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
@@ -105,9 +110,44 @@ final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
             ->expectsOutputToContain('FAIL')
             ->expectsOutputToContain('Consuming failed')
             ->expectsOutputToContain('Stopped consuming after the message at offset [1] of topic [orders] partition [0] failed.')
+            ->expectsOutputToContain('Caused by [RuntimeException]: The message at offset [1] failed.')
             ->assertFailed();
 
         $this->assertSame(['The message at offset [1] failed.'], $reported, 'The failure is reported once, by the consumer.');
+    }
+
+    #[Test]
+    public function it_reports_the_stop_when_the_application_does_not_report_the_failure(): void
+    {
+        $this->fakeConsumerReceiving(1, new FakeKafkaConsumer(['failingOffsets' => [0]]));
+
+        $handler = $this->app->make(ExceptionHandler::class);
+        $handler->ignore(RuntimeException::class);
+
+        $reported = [];
+        $handler->reportable(function (Throwable $exception) use (&$reported) {
+            $reported[] = $exception::class;
+
+            return false;
+        });
+
+        $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class])->assertFailed();
+
+        $this->assertSame([ConsumerException::class], $reported);
+    }
+
+    #[Test]
+    public function it_writes_each_message_once_when_running_several_times_in_the_same_process(): void
+    {
+        foreach ([1, 2] as $run) {
+            $this->fakeConsumerReceiving(1);
+
+            Artisan::call('kafka:consume', ['consumer' => FakeKafkaConsumer::class]);
+
+            $this->assertSame(1, mb_substr_count(Artisan::output(), 'DONE'), "Run {$run} writes one line.");
+        }
+
+        $this->assertCount(1, Event::getListeners(MessageConsumed::class));
     }
 
     #[Test]

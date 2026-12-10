@@ -30,7 +30,7 @@ enum StopReason: string
     {
         return match ($this) {
             self::Requested => 'Stop requested',
-            self::Signal => 'Received a stop signal',
+            self::Signal => 'Received stop signal',
             self::Restart => 'Received restart signal',
             self::Empty => 'No messages left',
             self::MessageLimit => 'Maximum messages reached',
