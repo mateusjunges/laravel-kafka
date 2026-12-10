@@ -7,7 +7,8 @@
         "ext-rdkafka": "^6.0",
         "mateusjunges/avro-serde-php": "^3.0",
         "illuminate/support": "^12.0|^13.0",
-        "illuminate/contracts": "^12.0|^13.0"
+        "illuminate/contracts": "^12.0|^13.0",
+        "illuminate/log": "^12.0|^13.0"
     },
     "require-dev": {
         "mockery/mockery": "^1.6.12",

@@ -457,7 +457,7 @@ class Consumer implements ConsumerContract
     /**
      * Messages published by the handler are delivered before committing, and a commit without any
      * offset to commit is not an error. Other errors are thrown to the handler without being
-     * logged here: one it does not catch fails the message, which is logged and reported.
+     * reported here: one it does not catch fails the message, which is reported.
      */
     private function runCommit(Closure $commit): void
     {
@@ -800,7 +800,7 @@ class Consumer implements ConsumerContract
         }
 
         if (! in_array($message->err, self::IGNORABLE_CONSUMER_ERRORS, true)) {
-            throw new ConsumerException($message->errstr(), $message->err);
+            throw ConsumerException::fromKafkaError($message);
         }
     }
 

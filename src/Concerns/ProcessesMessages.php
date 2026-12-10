@@ -2,6 +2,7 @@
 
 namespace Junges\Kafka\Concerns;
 
+use Illuminate\Support\Facades\Context;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\MessageConsumed;
 use Junges\Kafka\Events\MessageFailed;
@@ -80,14 +81,14 @@ trait ProcessesMessages
      */
     private function handleFailedMessage(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage = null): void
     {
-        report($throwable);
+        $this->reportFailure($message, $throwable);
 
         $this->dispatcher->dispatch(new MessageFailed($message, $throwable, $this));
 
         try {
             $this->config->getHandler()->failed($message, $throwable);
         } catch (Throwable $callbackException) {
-            report($callbackException);
+            $this->reportFailure($message, $callbackException);
         }
 
         if ($this->config->shouldSendToDlq()) {
@@ -96,6 +97,32 @@ trait ProcessesMessages
             $this->dispatcher->dispatch(new MessageSkipped($message, $throwable, $this));
         } else {
             throw ConsumerException::stoppedOnFailure($message, $throwable);
+        }
+    }
+
+    /**
+     * The exception is reported as it was thrown, so the reporting rules of the application still apply to it, and the
+     * failed message is added to the log context instead. The payload is left out, as it may hold personal data.
+     */
+    private function reportFailure(ConsumerMessage $message, Throwable $throwable): void
+    {
+        $hadContext = Context::has('kafka');
+        $previousContext = Context::get('kafka');
+
+        Context::add('kafka', [
+            'consumer' => $this->getName(),
+            'connection' => $this->getConnectionName(),
+            'group' => $this->getGroupId(),
+            'topic' => $message->getTopicName(),
+            'partition' => $message->getPartition(),
+            'offset' => $message->getOffset(),
+            'attempts' => $message->getAttempts(),
+        ]);
+
+        try {
+            report($throwable);
+        } finally {
+            $hadContext ? Context::add('kafka', $previousContext) : Context::forget('kafka');
         }
     }
 }

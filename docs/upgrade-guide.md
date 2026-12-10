@@ -253,7 +253,7 @@ The following classes and methods were removed, as they were no longer used or w
 - `Junges\Kafka\Retryable`, the `Junges\Kafka\Contracts\Sleeper` contract and `Junges\Kafka\Commit\NativeSleeper`.
 - `CouldNotPublishMessage::getKafkaErrorCode()` and `CouldNotPublishMessage::flushError()`. The librdkafka error code is available through `getCode()`.
 - `AbstractMessage::setTopicName()`. Use `onTopic()` on messages you publish.
-- `Junges\Kafka\Logger` and the `Junges\Kafka\Contracts\Logger` contract. Consumers no longer write their errors to the standard output as JSON. Failed messages are reported through the Laravel exception handler, so they follow the logging configuration of your application and are no longer logged twice, errors received from Kafka are thrown, and retries dispatch the `RetryingMessage` event. Remove the bindings of custom loggers, and use the exception handler or the `MessageFailed` and `RetryingMessage` events to redact or log what you need.
+- `Junges\Kafka\Logger` and the `Junges\Kafka\Contracts\Logger` contract. Consumers no longer write their errors to the standard output as JSON, with the payload of the message. Failed messages are only reported through the Laravel exception handler, with the topic, partition and offset of the message in the log context. Errors received from Kafka are thrown, and retries dispatch the `RetryingMessage` event. Remove the bindings of custom loggers. To log or redact failures yourself, use the exception handler or listen to the `MessageFailed` and `RetryingMessage` events.
 
 ### Events
 
