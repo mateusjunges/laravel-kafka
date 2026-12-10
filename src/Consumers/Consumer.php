@@ -22,7 +22,6 @@ use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
 use Junges\Kafka\Events\KafkaErrorOccurred;
-use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Events\MessageSentToDLQ;
 use Junges\Kafka\Events\OffsetCommitFailed;
 use Junges\Kafka\Events\OffsetsCommitted;
@@ -663,7 +662,8 @@ class Consumer implements ConsumerContract
 
     /**
      * Throw when Kafka did not deliver one of the messages published since the handler started handling the current
-     * message. The failures of messages published before, which may be reported in the meantime, are ignored.
+     * message. The failures of messages published before, which may be reported in the meantime, are left to be
+     * reported when the application terminates.
      *
      * @throws CouldNotPublishMessage
      */
@@ -673,10 +673,10 @@ class Consumer implements ConsumerContract
             return;
         }
 
-        $failure = $this->producers?->failedDeliveryAfter($this->producedMessagesBeforeHandling);
+        $failures = $this->producers?->pullFailedDeliveries($this->producedMessagesBeforeHandling) ?? [];
 
-        if ($failure instanceof MessageDeliveryFailed) {
-            throw CouldNotPublishMessage::deliveryFailed($failure);
+        if ($failures !== []) {
+            throw CouldNotPublishMessage::deliveryFailed(end($failures));
         }
     }
 

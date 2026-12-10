@@ -23,11 +23,13 @@ interface Producer
     public function producedMessages(): int;
 
     /**
-     * Get the delivery failure of a message queued after the given number of messages, if Kafka did not deliver one of
-     * them, which is the failure of the last of them when several failed. The messages published in a transaction are
-     * not checked, as committing the transaction fails when one of them is not delivered.
+     * Get and forget the delivery failures of the messages queued after the given number of messages, in the order they
+     * were queued, so each failure is thrown or reported only once. The messages published in a transaction are not
+     * tracked, as committing the transaction fails when one of them is not delivered.
+     *
+     * @return list<MessageDeliveryFailed>
      */
-    public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed;
+    public function pullFailedDeliveries(int $producedMessages = 0): array;
 
     /**
      * Wait until every queued message is delivered to Kafka.

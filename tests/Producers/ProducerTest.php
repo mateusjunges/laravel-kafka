@@ -105,7 +105,7 @@ final class ProducerTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    public function it_tells_whether_the_messages_queued_after_a_position_were_delivered(): void
+    public function it_pulls_the_failed_deliveries_of_the_messages_queued_after_a_position(): void
     {
         Event::fake();
         $this->mockKafkaProducer();
@@ -117,13 +117,22 @@ final class ProducerTest extends LaravelKafkaTestCase
         }
 
         $this->assertSame(4, $producer->producedMessages());
-        $this->assertNull($producer->failedDeliveryAfter(0));
+        $this->assertSame([], $producer->pullFailedDeliveries());
 
+        $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR__MSG_TIMED_OUT, position: 3));
         $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, position: 1));
+        $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR_MSG_SIZE_TOO_LARGE, position: 2));
 
-        $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $producer->failedDeliveryAfter(0)?->errorCode);
-        $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $producer->failedDeliveryAfter(1)?->errorCode);
-        $this->assertNull($producer->failedDeliveryAfter(2), 'Failures of messages queued before the given position are ignored.');
+        $this->assertSame(
+            [RD_KAFKA_RESP_ERR_MSG_SIZE_TOO_LARGE, RD_KAFKA_RESP_ERR__MSG_TIMED_OUT],
+            array_map(fn ($failure) => $failure->errorCode, $producer->pullFailedDeliveries(2)),
+            'Failures are pulled in the order their messages were queued, ignoring the ones queued before the position.'
+        );
+        $this->assertSame([], $producer->pullFailedDeliveries(2), 'Pulled failures are forgotten.');
+        $this->assertSame(
+            [RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION],
+            array_map(fn ($failure) => $failure->errorCode, $producer->pullFailedDeliveries())
+        );
     }
 
     #[Test]
@@ -139,7 +148,7 @@ final class ProducerTest extends LaravelKafkaTestCase
         // Committing the transaction fails instead, and the message of an aborted transaction fails as well.
         $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR__MSG_TIMED_OUT));
 
-        $this->assertNull($producer->failedDeliveryAfter(0));
+        $this->assertSame([], $producer->pullFailedDeliveries());
         Event::assertDispatched(MessageDeliveryFailed::class);
     }
 

@@ -116,22 +116,21 @@ class Factory implements Manager
     }
 
     /**
-     * Get the delivery failure of a message queued on any connection after the given number of messages queued on
-     * it, as returned by producedMessages(), if Kafka did not deliver one of them.
+     * Get and forget the delivery failures of the messages queued on every connection after the given number of
+     * messages queued on it, as returned by producedMessages(), or of every message when none is given.
      *
      * @param  array<string, int>  $producedMessages
+     * @return list<MessageDeliveryFailed>
      */
-    public function failedDeliveryAfter(array $producedMessages): ?MessageDeliveryFailed
+    public function pullFailedDeliveries(array $producedMessages = []): array
     {
-        foreach ($this->connections as $name => $connection) {
-            $failure = $connection->failedDeliveryAfter($producedMessages[$name] ?? 0);
+        $failures = [];
 
-            if ($failure instanceof MessageDeliveryFailed) {
-                return $failure;
-            }
+        foreach ($this->connections as $name => $connection) {
+            $failures = [...$failures, ...$connection->pullFailedDeliveries($producedMessages[$name] ?? 0)];
         }
 
-        return null;
+        return $failures;
     }
 
     /** {@inheritDoc} */
