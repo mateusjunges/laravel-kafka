@@ -146,6 +146,17 @@ The command accepts the following options:
 | `--max-time` | Stop after the given number of seconds. |
 | `--stop-when-empty` | Stop once there are no messages left in the assigned partitions. |
 
+Like `queue:work`, the command writes a line for each message, with its topic, partition and offset, how long it took and its outcome: `DONE`, `RETRY` before each retry, `DLQ` when it was sent to the dead letter queue, `SKIPPED`, or `FAIL` when it stopped the consumer. It then writes why the consumer stopped. Use the `--quiet` option to write nothing:
+
+```bash
+  2026-12-10 22:13:04 payments-0@0 ........................................ 0.14ms DONE
+  2026-12-10 22:13:04 payments-0@1 ....................................... 0.09ms RETRY
+  2026-12-10 22:13:05 payments-0@1 ...................................... 848.71ms DLQ
+  2026-12-10 22:13:07 Consumer STOPPED No messages left
+```
+
+When a failed message stops the consumer, the command writes the error and exits with a failure status code, without reporting the failure again, as the consumer already reported it. An error the consumer did not report, such as one received from Kafka, is reported.
+
 You can also build the consumer yourself, for instance to run it from your own command, with the `consumerFor` method of the `Kafka` facade:
 
 ```php

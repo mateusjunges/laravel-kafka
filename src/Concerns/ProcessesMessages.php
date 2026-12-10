@@ -96,7 +96,7 @@ trait ProcessesMessages
         } elseif ($this->config->shouldSkipFailedMessage($throwable)) {
             $this->dispatcher->dispatch(new MessageSkipped($message, $throwable, $this));
         } else {
-            throw ConsumerException::stoppedOnFailure($message, $throwable);
+            throw ConsumerException::stoppedOnFailure($message, $throwable, failureReported: true);
         }
     }
 

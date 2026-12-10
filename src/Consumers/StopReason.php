@@ -25,4 +25,17 @@ enum StopReason: string
 
     /** An exception was thrown while consuming, for instance by a failed message. */
     case Failed = 'failed';
+
+    public function description(): string
+    {
+        return match ($this) {
+            self::Requested => 'Stop requested',
+            self::Signal => 'Received a stop signal',
+            self::Restart => 'Received restart signal',
+            self::Empty => 'No messages left',
+            self::MessageLimit => 'Maximum messages reached',
+            self::TimeLimit => 'Maximum run time reached',
+            self::Failed => 'Consuming failed',
+        };
+    }
 }
