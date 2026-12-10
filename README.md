@@ -10,6 +10,12 @@ Do you use Kafka in your laravel projects? All packages I've seen until today, i
 
 This package provides a nice way of producing and consuming kafka messages in your Laravel projects.
 
+# Go and Rust ports
+Laravel Kafka is also available for [Laravel for Go](https://laravel.com/go) and [Laravel for Rust](https://laravel.com/rust) applications, with the same fluent API for producing and consuming messages:
+
+- [Laravel Kafka for Go](https://github.com/laravel-kafka/go)
+- [Laravel Kafka for Rust](https://github.com/laravel-kafka/rust)
+
 # Sponsor my work!
 If you think this package helped you in any way, you can sponsor me on GitHub!
 
