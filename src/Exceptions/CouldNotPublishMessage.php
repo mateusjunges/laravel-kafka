@@ -2,35 +2,22 @@
 
 namespace Junges\Kafka\Exceptions;
 
-use JetBrains\PhpStorm\Pure;
+use Junges\Kafka\Events\MessageDeliveryFailed;
 
 class CouldNotPublishMessage extends LaravelKafkaException
 {
-    private int $kafkaErrorCode;
-
-    #[Pure]
-    public static function flushError(string $message = 'Sent messages may not be completed yet.'): self
-    {
-        return new static($message);
-    }
-
+    /** Create the exception for a flush that failed with the given librdkafka error, available through getCode(). */
     public static function withMessage(string $message, int $code): self
     {
-        $exception = new static("Your message could not be published. Flush returned with error code $code: '$message'");
-        $exception->setErrorCode($code);
-
-        return $exception;
+        return new static("Your message could not be published. Flush returned with error code $code: '$message'", $code);
     }
 
-    public function setErrorCode(int $code): self
+    /** Create the exception for a message Kafka did not deliver, with the librdkafka error of its delivery report. */
+    public static function deliveryFailed(MessageDeliveryFailed $failure): self
     {
-        $this->kafkaErrorCode = $code;
-
-        return $this;
-    }
-
-    public function getKafkaErrorCode(): int
-    {
-        return $this->kafkaErrorCode;
+        return new static(
+            "Your message could not be published to [{$failure->topic}]. Delivery failed with error code {$failure->errorCode}: '{$failure->error}'",
+            $failure->errorCode,
+        );
     }
 }
