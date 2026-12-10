@@ -13,4 +13,7 @@ interface ConsumerMessage extends KafkaMessage
 
     /** Return a copy of this message with the given number of attempts. */
     public function withAttempts(int $attempts): static;
+
+    /** Return a copy of this message with the given headers. */
+    public function withHeaders(array $headers): static;
 }

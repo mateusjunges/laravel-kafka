@@ -3,9 +3,11 @@
 namespace Junges\Kafka\Tests;
 
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\Events\MessageSentToDLQ;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Message\Message;
@@ -14,6 +16,7 @@ use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Constraint\ExceptionMessageIsOrContains;
 use PHPUnit\Framework\ExpectationFailedException;
+use RuntimeException;
 
 final class KafkaFakeTest extends LaravelKafkaTestCase
 {
@@ -316,31 +319,68 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
 
         $consumer->consume();
 
-        $this->assertSame([['test'], ['test2']], array_map(fn (ConsumerMessage $message) => $message->getBody(), $consumedMessages));
-        $this->assertSame(['test-topic', 'test-topic-2'], array_map(fn (ConsumerMessage $message) => $message->getTopicName(), $consumedMessages));
+        $this->assertEquals(
+            array_map(fn (ConsumerMessage $message, ConsumerMessage $consumed) => $message->withHeaders($consumed->getHeaders()), $messages, $consumedMessages),
+            $consumedMessages,
+            'Only the headers differ, as the messages were given an id.',
+        );
         $this->assertEquals(count($messages), $consumer->consumedMessagesCount());
     }
 
     #[Test]
     public function fake_consumers_give_messages_without_an_id_one_like_real_consumers(): void
     {
+        config(['kafka.message_id_key' => 'x-message-id']);
+
         Kafka::fake();
         Kafka::shouldReceiveMessages([
-            new ConsumedMessage('orders', 0, [], ['first'], null, 0),
-            new ConsumedMessage('orders', 0, ['laravel-kafka::message-id' => 'given-id'], ['second'], null, 1),
+            new TenantMessage('orders', body: ['first'], headers: ['tenant' => 'acme']),
+            new ConsumedMessage('orders', body: ['second'], headers: ['x-message-id' => 'given-id'], offset: 1),
         ]);
+
+        $handled = [];
+
+        $consumer = Kafka::consumer(['orders'])
+            ->withHandler(function (ConsumerMessage $message) use (&$handled) {
+                $handled[] = $message;
+            })
+            ->build();
+
+        $consumer->consume();
+
+        $this->assertInstanceOf(TenantMessage::class, $handled[0]);
+        $this->assertSame('acme', $handled[0]->getHeaders()['tenant']);
+        $this->assertTrue(Str::isUuid($handled[0]->getMessageIdentifier()));
+        $this->assertSame('given-id', $handled[1]->getMessageIdentifier());
+
+        $consumer->consume();
+
+        $this->assertSame($handled[0]->getMessageIdentifier(), $handled[2]->getMessageIdentifier(), 'A message keeps its id when consumed again.');
+    }
+
+    #[Test]
+    public function a_message_keeps_its_id_through_retries_and_the_dead_letter_queue(): void
+    {
+        Event::fake([MessageSentToDLQ::class]);
+        Kafka::fake();
+        Kafka::shouldReceiveMessages(new ConsumedMessage('orders', body: ['fails']));
 
         $identifiers = [];
 
         Kafka::consumer(['orders'])
             ->withHandler(function (ConsumerMessage $message) use (&$identifiers) {
                 $identifiers[] = $message->getMessageIdentifier();
+
+                throw new RuntimeException('failed');
             })
+            ->retryFailedMessages(1)
+            ->withDlq()
             ->build()
             ->consume();
 
-        $this->assertTrue(Str::isUuid($identifiers[0]));
-        $this->assertSame('given-id', $identifiers[1]);
+        $this->assertCount(2, $identifiers);
+        $this->assertSame($identifiers[0], $identifiers[1]);
+        Event::assertDispatched(MessageSentToDLQ::class, fn (MessageSentToDLQ $event) => $event->getMessageIdentifier() === $identifiers[0]);
     }
 
     #[Test]
@@ -446,3 +486,5 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
         $this->assertSame('this is a test', $this->fake->onTopicExample());
     }
 }
+
+class TenantMessage extends ConsumedMessage {}

@@ -29,11 +29,15 @@ class ConsumerFake implements Consumer
 
     private readonly Dispatcher $dispatcher;
 
+    /** @var ConsumerMessage[] */
+    private readonly array $messages;
+
     /** @param ConsumerMessage[] $messages */
     public function __construct(
         private readonly Config $config,
-        private readonly array $messages = [],
+        array $messages = [],
     ) {
+        $this->messages = array_map($this->withMessageIdentifier(...), $messages);
         $this->messageCounter = new MessageCounter($config->getMaxMessages());
         $this->dispatcher = app(Dispatcher::class);
     }
@@ -174,8 +178,6 @@ class ConsumerFake implements Consumer
 
         $this->messageCounter->add();
 
-        $message = $this->withMessageIdentifier($message);
-
         $this->dispatcher->dispatch(new StartedConsumingMessage($message, $this));
 
         $this->processMessage($message);
@@ -194,15 +196,7 @@ class ConsumerFake implements Consumer
             return $message;
         }
 
-        return app(ConsumerMessage::class, [
-            'topicName' => $message->getTopicName(),
-            'partition' => $message->getPartition(),
-            'headers' => [...$message->getHeaders(), $idKey => Str::uuid()->toString()],
-            'body' => $message->getBody(),
-            'key' => $message->getKey(),
-            'offset' => $message->getOffset(),
-            'timestamp' => $message->getTimestamp(),
-        ]);
+        return $message->withHeaders([...$message->getHeaders(), $idKey => Str::uuid()->toString()]);
     }
 
     /** Faked consumers don't publish to the dead letter queue, they only dispatch the event. */

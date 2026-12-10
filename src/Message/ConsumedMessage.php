@@ -42,4 +42,12 @@ class ConsumedMessage extends AbstractMessage implements ConsumerMessage
 
         return $message;
     }
+
+    public function withHeaders(array $headers): static
+    {
+        $message = clone $this;
+        $message->headers = $headers;
+
+        return $message;
+    }
 }
