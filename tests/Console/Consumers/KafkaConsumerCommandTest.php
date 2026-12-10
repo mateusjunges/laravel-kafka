@@ -63,14 +63,13 @@ final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
     {
         $this->fakeConsumerReceiving(2);
 
-        $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class])
-            ->expectsOutputToContain('Consuming [orders] on the [default] connection')
-            ->expectsOutputToContain('orders-0@0')
-            ->expectsOutputToContain('orders-0@1')
-            ->expectsOutputToContain('DONE')
-            ->expectsOutputToContain('Consumer STOPPED')
-            ->expectsOutputToContain('No messages left')
-            ->assertSuccessful();
+        $this->assertSame(0, Artisan::call('kafka:consume', ['consumer' => FakeKafkaConsumer::class]));
+
+        $output = Artisan::output();
+        $this->assertStringContainsString('Consuming [orders] on the [default] connection', $output);
+        $this->assertMatchesRegularExpression('/orders-0@0 [. ]*\S+ DONE/', $output);
+        $this->assertMatchesRegularExpression('/orders-0@1 [. ]*\S+ DONE/', $output);
+        $this->assertStringContainsString('Consumer STOPPED No messages left', $output);
     }
 
     #[Test]
@@ -106,12 +105,13 @@ final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
             return false;
         });
 
-        $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class])
-            ->expectsOutputToContain('FAIL')
-            ->expectsOutputToContain('Consuming failed')
-            ->expectsOutputToContain('Stopped consuming after the message at offset [1] of topic [orders] partition [0] failed.')
-            ->expectsOutputToContain('Caused by [RuntimeException]: The message at offset [1] failed.')
-            ->assertFailed();
+        $this->assertSame(1, Artisan::call('kafka:consume', ['consumer' => FakeKafkaConsumer::class]));
+
+        $output = Artisan::output();
+        $this->assertMatchesRegularExpression('/orders-0@1 [. ]*\S+ FAIL/', $output);
+        $this->assertStringContainsString('Consumer STOPPED Consuming failed', $output);
+        $this->assertStringContainsString('Stopped consuming after the message at offset [1] of topic [orders] partition [0] failed.', $output);
+        $this->assertStringContainsString('Caused by [RuntimeException]: The message at offset [1] failed.', $output);
 
         $this->assertSame(['The message at offset [1] failed.'], $reported, 'The failure is reported once, by the consumer.');
     }
