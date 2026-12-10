@@ -1311,6 +1311,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $closeFailure = new RdKafkaException('Could not close the consumer');
 
         $handler = m::mock(ExceptionHandler::class);
+        $handler->shouldReceive('shouldReport')->andReturnTrue();
         $handler->shouldReceive('report')->once()->with(m::type(RuntimeException::class));
         $handler->shouldReceive('report')->once()->with($closeFailure);
         $this->app->instance(ExceptionHandler::class, $handler);
@@ -1436,6 +1437,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $callbackFailure = new RuntimeException('callback failed');
 
         $handler = m::mock(ExceptionHandler::class);
+        $handler->shouldReceive('shouldReport')->andReturnTrue();
         $handler->shouldReceive('report')->once()->with(m::on(fn ($e) => $e->getMessage() === 'fail'));
         $handler->shouldReceive('report')->once()->with($callbackFailure);
         $this->app->instance(ExceptionHandler::class, $handler);

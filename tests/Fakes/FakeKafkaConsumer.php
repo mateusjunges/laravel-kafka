@@ -6,6 +6,7 @@ use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\KafkaConsumer;
+use RuntimeException;
 
 final class FakeKafkaConsumer extends KafkaConsumer
 {
@@ -58,6 +59,10 @@ final class FakeKafkaConsumer extends KafkaConsumer
     public function handle(ConsumerMessage $message, Consumer $consumer): void
     {
         $this->handled[] = $message;
+
+        if (in_array($message->getOffset(), $this->options['failingOffsets'] ?? [], true)) {
+            throw new RuntimeException("The message at offset [{$message->getOffset()}] failed.");
+        }
     }
 
     public function middleware(): array

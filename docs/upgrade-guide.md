@@ -127,7 +127,7 @@ php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler"
 php artisan kafka:consume OrdersConsumer
 ```
 
-The `--max-messages`, `--max-time` and `--stop-when-empty` options are still available. See [consumer classes](/consuming-messages/class-structure) for details.
+The `--max-messages`, `--max-time` and `--stop-when-empty` options are still available. The command now writes a line for each message, like `queue:work`, and exits with a failure status code when consuming fails, instead of throwing the exception. See [consumer classes](/consuming-messages/class-structure) for details.
 
 ### Consumer contracts and handlers
 

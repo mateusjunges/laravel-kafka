@@ -2,6 +2,7 @@
 
 namespace Junges\Kafka\Concerns;
 
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Context;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\MessageConsumed;
@@ -81,7 +82,7 @@ trait ProcessesMessages
      */
     private function handleFailedMessage(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage = null): void
     {
-        $this->reportFailure($message, $throwable);
+        $failureReported = $this->reportFailure($message, $throwable);
 
         $this->dispatcher->dispatch(new MessageFailed($message, $throwable, $this));
 
@@ -96,16 +97,22 @@ trait ProcessesMessages
         } elseif ($this->config->shouldSkipFailedMessage($throwable)) {
             $this->dispatcher->dispatch(new MessageSkipped($message, $throwable, $this));
         } else {
-            throw ConsumerException::stoppedOnFailure($message, $throwable);
+            throw ConsumerException::stoppedOnFailure($message, $throwable, failureReported: $failureReported);
         }
     }
 
     /**
      * The exception is reported as it was thrown, so the reporting rules of the application still apply to it, and the
      * failed message is added to the log context instead. The payload is left out, as it may hold personal data.
+     *
+     * Returns false when those rules leave the exception unreported.
      */
-    private function reportFailure(ConsumerMessage $message, Throwable $throwable): void
+    private function reportFailure(ConsumerMessage $message, Throwable $throwable): bool
     {
+        if (! app(ExceptionHandler::class)->shouldReport($throwable)) {
+            return false;
+        }
+
         $hadContext = Context::has('kafka');
         $previousContext = Context::get('kafka');
 
@@ -124,5 +131,7 @@ trait ProcessesMessages
         } finally {
             $hadContext ? Context::add('kafka', $previousContext) : Context::forget('kafka');
         }
+
+        return true;
     }
 }
