@@ -17,6 +17,7 @@ use Junges\Kafka\Events\MessagePublished;
 use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
+use Junges\Kafka\Exceptions\MessageNotDelivered;
 use RdKafka\Conf;
 use RdKafka\Message;
 use RdKafka\Producer as KafkaProducer;
@@ -44,11 +45,8 @@ class Producer implements ProducerContract
     /** How many messages were queued on this producer, which is the position of the next one. */
     private int $producedMessages = 0;
 
-    /** The position of the last message, by position, Kafka did not deliver. */
-    private int $lastFailedPosition = -1;
-
-    /** The delivery failure of that message. */
-    private ?MessageDeliveryFailed $lastFailedDelivery = null;
+    /** @var array<int, MessageDeliveryFailed> Delivery failures by message position, until they are pulled to be thrown or reported. */
+    private array $failedDeliveries = [];
 
     public function __construct(
         private readonly Config $config,
@@ -103,13 +101,13 @@ class Producer implements ProducerContract
         $this->produce($message, $serializer);
         $this->flush();
 
-        $failure = $this->failedDeliveryAfter($producedMessages);
+        $failures = $this->pullFailedDeliveries($producedMessages);
 
-        if (! $failure instanceof MessageDeliveryFailed) {
+        if ($failures === []) {
             return;
         }
 
-        $exception = CouldNotPublishMessage::deliveryFailed($failure);
+        $exception = new MessageNotDelivered(end($failures));
 
         $this->dispatcher->dispatch(new CouldNotPublishMessageEvent(
             $exception->getCode(),
@@ -128,9 +126,19 @@ class Producer implements ProducerContract
     }
 
     /** {@inheritDoc} */
-    public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed
+    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
     {
-        return $this->lastFailedPosition >= $producedMessages ? $this->lastFailedDelivery : null;
+        $failures = array_filter(
+            $this->failedDeliveries,
+            fn (int $position) => $position >= $from && ($until === null || $position < $until),
+            ARRAY_FILTER_USE_KEY,
+        );
+
+        $this->failedDeliveries = array_diff_key($this->failedDeliveries, $failures);
+
+        ksort($failures);
+
+        return array_values($failures);
     }
 
     /** {@inheritDoc} */
@@ -263,9 +271,8 @@ class Producer implements ProducerContract
 
         // The failures of messages published in a transaction are not tracked, as committing the transaction
         // fails when one of them is not delivered, and the messages of an aborted transaction fail as well.
-        if (! $this->transactionInitialized && (int) $position > $this->lastFailedPosition) {
-            $this->lastFailedPosition = (int) $position;
-            $this->lastFailedDelivery = $failure;
+        if (! $this->transactionInitialized) {
+            $this->failedDeliveries[(int) $position] = $failure;
         }
 
         $this->dispatcher->dispatch($failure);

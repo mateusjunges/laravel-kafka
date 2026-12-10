@@ -205,10 +205,14 @@ class Connection
         return $this->producer?->producedMessages() ?? 0;
     }
 
-    /** Get the delivery failure of a message queued on this connection after the given number of messages, if Kafka did not deliver one of them. */
-    public function failedDeliveryAfter(int $producedMessages): ?MessageDeliveryFailed
+    /**
+     * @internal
+     *
+     * @return list<MessageDeliveryFailed>
+     */
+    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
     {
-        return $this->producer?->failedDeliveryAfter($producedMessages);
+        return $this->producer?->pullFailedDeliveries($from, $until) ?? [];
     }
 
     /** Set a callback for the delivery report of each produced message. */

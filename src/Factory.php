@@ -10,7 +10,9 @@ use Junges\Kafka\Consumers\Builder as ConsumerBuilder;
 use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Contracts\Middleware;
 use Junges\Kafka\Events\MessageDeliveryFailed;
+use Junges\Kafka\Exceptions\MessageNotDelivered;
 use Junges\Kafka\Producers\PendingMessage;
+use Throwable;
 
 class Factory implements Manager
 {
@@ -24,6 +26,14 @@ class Factory implements Manager
 
     /** @var list<callable(ConsumerBuilder): mixed> */
     protected array $consumerConfigurationCallbacks = [];
+
+    /**
+     * How many messages were queued on each connection when each running consumer handler started. The consumer throws
+     * the failures of the messages queued from then on, so they are not reported.
+     *
+     * @var list<array<string, int>>
+     */
+    protected array $claimedDeliveries = [];
 
     /** {@inheritDoc} */
     public function connection(?string $name = null): Connection
@@ -97,12 +107,67 @@ class Factory implements Manager
         return $this->consumerConfigurationCallbacks;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * Every connection is flushed even when one of them fails, and undelivered messages are reported before the first
+     * flush error is thrown.
+     *
+     * {@inheritDoc}
+     */
     public function flush(): void
     {
+        $exception = null;
+
         foreach ($this->connections as $connection) {
-            $connection->flush();
+            try {
+                $connection->flush();
+            } catch (Throwable $throwable) {
+                $exception ??= $throwable;
+            }
         }
+
+        $this->reportFailedDeliveries();
+
+        if ($exception !== null) {
+            throw $exception;
+        }
+    }
+
+    /**
+     * Messages published since a running consumer handler started are skipped, as the consumer throws their failures.
+     *
+     * @internal
+     */
+    public function reportFailedDeliveries(): void
+    {
+        $claimed = $this->claimedDeliveries[0] ?? null;
+
+        foreach ($this->connections as $name => $connection) {
+            // Connections created since the handler started only have messages the handler published.
+            $until = $claimed === null ? null : $claimed[$name] ?? 0;
+
+            foreach ($connection->pullFailedDeliveries(until: $until) as $failure) {
+                report(new MessageNotDelivered($failure));
+            }
+        }
+    }
+
+    /**
+     * Keep the failures of the messages queued from now on from being reported until released, for instance when a job
+     * dispatched synchronously by a consumer handler flushes the producers.
+     *
+     * @internal
+     *
+     * @return array<string, int>
+     */
+    public function claimFailedDeliveries(): array
+    {
+        return $this->claimedDeliveries[] = $this->producedMessages();
+    }
+
+    /** @internal */
+    public function releaseFailedDeliveries(): void
+    {
+        array_pop($this->claimedDeliveries);
     }
 
     /**
@@ -116,22 +181,22 @@ class Factory implements Manager
     }
 
     /**
-     * Get the delivery failure of a message queued on any connection after the given number of messages queued on
-     * it, as returned by producedMessages(), if Kafka did not deliver one of them.
+     * Get and forget the delivery failures of the messages queued on each connection after the given positions.
+     *
+     * @internal
      *
      * @param  array<string, int>  $producedMessages
+     * @return list<MessageDeliveryFailed>
      */
-    public function failedDeliveryAfter(array $producedMessages): ?MessageDeliveryFailed
+    public function pullFailedDeliveries(array $producedMessages = []): array
     {
-        foreach ($this->connections as $name => $connection) {
-            $failure = $connection->failedDeliveryAfter($producedMessages[$name] ?? 0);
+        $failures = [];
 
-            if ($failure instanceof MessageDeliveryFailed) {
-                return $failure;
-            }
+        foreach ($this->connections as $name => $connection) {
+            $failures = [...$failures, ...$connection->pullFailedDeliveries(from: $producedMessages[$name] ?? 0)];
         }
 
-        return null;
+        return $failures;
     }
 
     /** {@inheritDoc} */

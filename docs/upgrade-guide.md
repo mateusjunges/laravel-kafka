@@ -73,7 +73,7 @@ Kafka::publish('broker')->onTopic('orders')->withKafkaKey('key')->withBody($body
 Kafka::publish('orders')->withKey('key')->withBody($body)->send();
 ```
 
-`publish()` is now asynchronous. Every connection has a single producer, shared by every message published through it, and queued messages are flushed when the application terminates, after each queued job, before a consumer stores or commits the offset of a message, and when calling `Kafka::flush()`. Flush failures at these moments are reported to your exception handler instead of thrown. Use `publishSync()` to flush each message as soon as it is sent.
+`publish()` is now asynchronous. Every connection has a single producer, shared by every message published through it, and queued messages are flushed when the application terminates, after each queued job, before a consumer stores or commits the offset of a message, and when calling `Kafka::flush()`. Flush failures at these moments, and the messages Kafka did not deliver, are reported to your exception handler instead of thrown. Use `publishSync()` to flush each message as soon as it is sent.
 
 The following methods were removed:
 
@@ -98,7 +98,7 @@ The id of a `Junges\Kafka\Message\Message` is now generated once, when the messa
 
 `send()` now returns `void`. It used to return `true` even when the message was only queued.
 
-The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\MessageProducer` contract were removed. The `Junges\Kafka\Contracts\Producer` contract methods changed: `produce()` returns `void` and accepts an optional serializer, and `flush()` returns `void`. The new `produceSync()` method delivers a message right away, and throws a `CouldNotPublishMessage` exception when Kafka does not acknowledge it, and the new `producedMessages()` and `failedDeliveryAfter()` methods tell consumers whether the messages their handlers published were delivered. Custom implementations of the contract must add them.
+The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\MessageProducer` contract were removed. The `Junges\Kafka\Contracts\Producer` contract methods changed: `produce()` returns `void` and accepts an optional serializer, and `flush()` returns `void`. The new `produceSync()` method delivers a message right away, and throws a `CouldNotPublishMessage` exception when Kafka does not acknowledge it, and the new `producedMessages()` and `pullFailedDeliveries()` methods tell consumers whether the messages their handlers published were delivered, and the application which messages to report. Custom implementations of the contract must add them.
 
 ### Consuming messages
 

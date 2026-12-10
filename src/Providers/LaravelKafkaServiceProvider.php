@@ -70,9 +70,8 @@ class LaravelKafkaServiceProvider extends ServiceProvider
     }
 
     /**
-     * There is nothing left to handle an exception at this point, so delivery
-     * failures are reported instead of thrown. They are also dispatched
-     * through the CouldNotPublishMessage event.
+     * There is nothing left to handle an exception at this point, so flush
+     * errors are reported instead of thrown.
      */
     private function flushProducers(Container $app): void
     {

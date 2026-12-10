@@ -22,7 +22,6 @@ use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
 use Junges\Kafka\Events\KafkaErrorOccurred;
-use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Events\MessageSentToDLQ;
 use Junges\Kafka\Events\OffsetCommitFailed;
 use Junges\Kafka\Events\OffsetsCommitted;
@@ -32,6 +31,7 @@ use Junges\Kafka\Events\StartedConsumingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
+use Junges\Kafka\Exceptions\MessageNotDelivered;
 use Junges\Kafka\Factory;
 use Junges\Kafka\Message\Serializers\NullSerializer;
 use Junges\Kafka\MessageCounter;
@@ -642,7 +642,9 @@ class Consumer implements ConsumerContract
      */
     private function runHandler(ConsumerMessage $message): void
     {
-        $this->producedMessagesBeforeHandling = $this->resolveProducers()?->producedMessages() ?? [];
+        // Resolved eagerly, so the failures are claimed even when the handler publishes the first message of the process.
+        $this->producers ??= app(Factory::class);
+        $this->producedMessagesBeforeHandling = $this->producers->claimFailedDeliveries();
 
         try {
             $this->config->getHandler()->handle($message, $this);
@@ -657,13 +659,14 @@ class Consumer implements ConsumerContract
 
             $this->throwIfPublishedMessagesFailed();
         } finally {
+            $this->producers->releaseFailedDeliveries();
             $this->producedMessagesBeforeHandling = null;
         }
     }
 
     /**
      * Throw when Kafka did not deliver one of the messages published since the handler started handling the current
-     * message. The failures of messages published before, which may be reported in the meantime, are ignored.
+     * message. The failures of the messages published before are reported when the producers are flushed.
      *
      * @throws CouldNotPublishMessage
      */
@@ -673,10 +676,10 @@ class Consumer implements ConsumerContract
             return;
         }
 
-        $failure = $this->producers?->failedDeliveryAfter($this->producedMessagesBeforeHandling);
+        $failures = $this->producers?->pullFailedDeliveries($this->producedMessagesBeforeHandling) ?? [];
 
-        if ($failure instanceof MessageDeliveryFailed) {
-            throw CouldNotPublishMessage::deliveryFailed($failure);
+        if ($failures !== []) {
+            throw new MessageNotDelivered(end($failures));
         }
     }
 
