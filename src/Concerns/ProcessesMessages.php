@@ -2,6 +2,7 @@
 
 namespace Junges\Kafka\Concerns;
 
+use Illuminate\Support\Facades\Context;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\MessageConsumed;
 use Junges\Kafka\Events\MessageFailed;
@@ -28,9 +29,6 @@ trait ProcessesMessages
         $this->config->getHandler()->handle($message, $this);
     }
 
-    /** Log an error about a message. Only messages received from Kafka can be logged. */
-    private function logError(?Message $kafkaMessage, Throwable $throwable, string $prefix = 'ERROR'): void {}
-
     /**
      * The handler is called again while it fails and has retries left, waiting for the backoff between
      * attempts, with a copy of the message holding the attempt number. Retries stop early when the
@@ -53,12 +51,10 @@ trait ProcessesMessages
                     $this->runHandler($handledMessage);
                 },
                 $this->config->getFailedMessageRetrySleep(),
-                function (Throwable $throwable) use ($kafkaMessage, &$handledMessage): bool {
+                function (Throwable $throwable) use (&$handledMessage): bool {
                     if ($throwable instanceof ConsumerException || $this->stopRequested || ! $this->config->shouldRetryFailedMessage($throwable)) {
                         return false;
                     }
-
-                    $this->logError($kafkaMessage, $throwable, 'RETRY');
 
                     $this->dispatcher->dispatch(new RetryingMessage($handledMessage, $throwable, $this));
 
@@ -85,16 +81,14 @@ trait ProcessesMessages
      */
     private function handleFailedMessage(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage = null): void
     {
-        $this->logError($kafkaMessage, $throwable);
-        report($throwable);
+        $this->reportFailure($message, $throwable);
 
         $this->dispatcher->dispatch(new MessageFailed($message, $throwable, $this));
 
         try {
             $this->config->getHandler()->failed($message, $throwable);
         } catch (Throwable $callbackException) {
-            $this->logError($kafkaMessage, $callbackException, 'FAILURE_CALLBACK');
-            report($callbackException);
+            $this->reportFailure($message, $callbackException);
         }
 
         if ($this->config->shouldSendToDlq()) {
@@ -103,6 +97,32 @@ trait ProcessesMessages
             $this->dispatcher->dispatch(new MessageSkipped($message, $throwable, $this));
         } else {
             throw ConsumerException::stoppedOnFailure($message, $throwable);
+        }
+    }
+
+    /**
+     * The exception is reported as it was thrown, so the reporting rules of the application still apply to it, and the
+     * failed message is added to the log context instead. The payload is left out, as it may hold personal data.
+     */
+    private function reportFailure(ConsumerMessage $message, Throwable $throwable): void
+    {
+        $hadContext = Context::has('kafka');
+        $previousContext = Context::get('kafka');
+
+        Context::add('kafka', [
+            'consumer' => $this->getName(),
+            'connection' => $this->getConnectionName(),
+            'group' => $this->getGroupId(),
+            'topic' => $message->getTopicName(),
+            'partition' => $message->getPartition(),
+            'offset' => $message->getOffset(),
+            'attempts' => $message->getAttempts(),
+        ]);
+
+        try {
+            report($throwable);
+        } finally {
+            $hadContext ? Context::add('kafka', $previousContext) : Context::forget('kafka');
         }
     }
 }

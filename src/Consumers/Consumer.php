@@ -15,7 +15,6 @@ use Junges\Kafka\Contracts\CommitterFactory;
 use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Contracts\ContextAware;
-use Junges\Kafka\Contracts\Logger;
 use Junges\Kafka\Contracts\MessageDeserializer;
 use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Contracts\ProducerMessage;
@@ -81,8 +80,6 @@ class Consumer implements ConsumerContract
 
     protected Timer $restartTimer;
 
-    private readonly Logger $logger;
-
     private ?KafkaConsumer $consumer = null;
 
     private ?ProducerContract $deadLetterQueueProducer = null;
@@ -129,7 +126,6 @@ class Consumer implements ConsumerContract
 
     public function __construct(private readonly Config $config, private readonly MessageDeserializer $deserializer, ?CommitterFactory $committerFactory = null)
     {
-        $this->logger = app(Logger::class);
         $this->messageCounter = new MessageCounter($config->getMaxMessages());
 
         $this->committerFactory = $committerFactory ?? new DefaultCommitterFactory;
@@ -461,7 +457,7 @@ class Consumer implements ConsumerContract
     /**
      * Messages published by the handler are delivered before committing, and a commit without any
      * offset to commit is not an error. Other errors are thrown to the handler without being
-     * logged here: one it does not catch fails the message, which is logged and reported.
+     * reported here: one it does not catch fails the message, which is reported.
      */
     private function runCommit(Closure $commit): void
     {
@@ -597,13 +593,6 @@ class Consumer implements ConsumerContract
         );
 
         $this->handleMessage($message);
-    }
-
-    private function logError(?Message $kafkaMessage, Throwable $throwable, string $prefix = 'ERROR'): void
-    {
-        if ($kafkaMessage instanceof Message) {
-            $this->logger->error($kafkaMessage, $throwable, $prefix);
-        }
     }
 
     /** @throws Throwable */
@@ -811,9 +800,7 @@ class Consumer implements ConsumerContract
         }
 
         if (! in_array($message->err, self::IGNORABLE_CONSUMER_ERRORS, true)) {
-            $this->logger->error($message, null, 'CONSUMER');
-
-            throw new ConsumerException($message->errstr(), $message->err);
+            throw ConsumerException::fromKafkaError($message);
         }
     }
 

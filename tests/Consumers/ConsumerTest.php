@@ -4,7 +4,9 @@ namespace Junges\Kafka\Tests\Consumers;
 
 use Closure;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Sleep;
 use Junges\Kafka\Commit\VoidCommitter;
 use Junges\Kafka\Config\Config;
@@ -1349,6 +1351,81 @@ final class ConsumerTest extends LaravelKafkaTestCase
 
         $this->assertSame([[['body' => 'failing'], 2, 'fail']], $failures);
         Event::assertDispatched(MessageSkipped::class);
+    }
+
+    #[Test]
+    public function it_reports_a_failed_message_once_after_its_retries_with_the_message_as_log_context(): void
+    {
+        Event::fake();
+        Sleep::fake();
+
+        $reported = [];
+        $this->app->make(ExceptionHandler::class)->reportable(function (Throwable $exception) use (&$reported) {
+            $reported[] = [$exception->getMessage(), Context::get('kafka')];
+
+            return false;
+        });
+
+        Context::add('kafka', 'set by the application');
+
+        $mockedKafkaConsumer = $this->mockKafkaConsumer();
+        $mockedKafkaConsumer->shouldReceive('subscribe')->andReturnSelf();
+        $mockedKafkaConsumer->shouldReceive('consume')->once()->andReturn($this->makeMessage('failing', offset: 7));
+
+        $this->app->bind(KafkaConsumer::class, fn () => $mockedKafkaConsumer);
+
+        $consumer = new Consumer($this->configForFailingHandler(maxMessages: 1, retries: 2, skipFailedMessages: true), new JsonDeserializer);
+        $consumer->consume();
+
+        $this->assertSame([['fail', [
+            'consumer' => $consumer->getName(),
+            'connection' => $consumer->getConnectionName(),
+            'group' => 'group',
+            'topic' => 'test-topic',
+            'partition' => 0,
+            'offset' => 7,
+            'attempts' => 3,
+        ]]], $reported);
+        $this->assertSame('set by the application', Context::get('kafka'));
+    }
+
+    #[Test]
+    public function it_reports_a_message_sent_to_the_dlq_once(): void
+    {
+        Event::fake();
+        Exceptions::fake();
+
+        $mockedTopic = m::mock(KafkaConsumerTopic::class);
+        $mockedTopic->shouldReceive('offsetStore');
+
+        $mockedKafkaConsumer = $this->mockKafkaConsumer();
+        $mockedKafkaConsumer->shouldReceive('subscribe')->andReturnSelf();
+        $mockedKafkaConsumer->shouldReceive('consume')->once()->andReturn($this->makeMessage('failing', offset: 0));
+        $mockedKafkaConsumer->shouldReceive('newTopic')->andReturn($mockedTopic);
+        $mockedKafkaConsumer->shouldReceive('close');
+
+        $this->app->bind(KafkaConsumer::class, fn () => $mockedKafkaConsumer);
+        $this->mockKafkaProducerForDlq([]);
+
+        (new Consumer($this->configForFailingHandler(maxMessages: 1, dlq: 'test-topic-dlq'), new JsonDeserializer))->consume();
+
+        Exceptions::assertReportedCount(1);
+    }
+
+    #[Test]
+    public function errors_reported_by_kafka_keep_their_topic_and_partition_as_context(): void
+    {
+        $message = new Message;
+        $message->err = RD_KAFKA_RESP_ERR_UNKNOWN_TOPIC_OR_PART;
+        $message->topic_name = 'test-topic';
+        $message->partition = 2;
+
+        $this->assertSame(['topic' => 'test-topic', 'partition' => 2], ConsumerException::fromKafkaError($message)->context());
+
+        $error = new Message;
+        $error->err = RD_KAFKA_RESP_ERR__TRANSPORT;
+
+        $this->assertSame(['topic' => null, 'partition' => null], ConsumerException::fromKafkaError($error)->context());
     }
 
     #[Test]

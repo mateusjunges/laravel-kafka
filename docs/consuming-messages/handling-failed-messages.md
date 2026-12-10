@@ -3,7 +3,7 @@ title: Handling failed messages
 weight: 6
 ---
 
-When a message handler throws an exception, the exception is logged and reported through the Laravel exception handler. What happens to the message next depends on how the consumer is configured.
+When a message handler throws an exception, the exception is reported through the Laravel exception handler, once its retries are used. The consumer, topic, partition and offset of the failed message are added to the `kafka` key of the log context, without its payload. Like any reported exception, it is not logged when the exception handler ignores it, for instance a `ModelNotFoundException` or an exception added to `dontReport`. The `MessageFailed` [event](../advanced-usage/events.md) is dispatched for every failed message, whether it is reported or not. What happens to the message next depends on how the consumer is configured.
 
 ```+parse
 <x-sponsors.request-sponsor/>
