@@ -80,6 +80,9 @@ final class ProducerTest extends LaravelKafkaTestCase
         Event::fake();
         $this->mockKafkaProducer();
 
+        $producer = new Producer(new Config('broker', ['orders']), new JsonSerializer);
+        $producer->produce($message = Message::create('test-topic'));
+
         $failed = new RdKafkaMessage;
         $failed->err = RD_KAFKA_RESP_ERR__MSG_TIMED_OUT;
         $failed->topic_name = 'orders';
@@ -87,9 +90,9 @@ final class ProducerTest extends LaravelKafkaTestCase
         $failed->key = 'order-1';
         $failed->payload = '{"id":1}';
         $failed->headers = [];
-        $failed->opaque = 'message-id';
+        $failed->opaque = '0:'.$message->getMessageIdentifier();
 
-        $this->reportDelivery(new Producer(new Config('broker', ['orders']), new JsonSerializer), $failed);
+        $this->reportDelivery($producer, $failed);
 
         Event::assertDispatched(MessageDeliveryFailed::class, fn (MessageDeliveryFailed $event) => $event->topic === 'orders'
             && $event->partition === 2
@@ -97,8 +100,47 @@ final class ProducerTest extends LaravelKafkaTestCase
             && $event->payload === '{"id":1}'
             && $event->errorCode === RD_KAFKA_RESP_ERR__MSG_TIMED_OUT
             && $event->error === rd_kafka_err2str(RD_KAFKA_RESP_ERR__MSG_TIMED_OUT)
-            && $event->getMessageIdentifier() === 'message-id'
+            && $event->getMessageIdentifier() === $message->getMessageIdentifier()
             && $event->connection === 'default');
+    }
+
+    #[Test]
+    public function it_tells_whether_the_messages_queued_after_a_position_were_delivered(): void
+    {
+        Event::fake();
+        $this->mockKafkaProducer();
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+
+        foreach (range(1, 4) as $i) {
+            $producer->produce(Message::create('test-topic'));
+        }
+
+        $this->assertSame(4, $producer->producedMessages());
+        $this->assertNull($producer->failedDeliveryAfter(0));
+
+        $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, position: 1));
+
+        $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $producer->failedDeliveryAfter(0)?->errorCode);
+        $this->assertSame(RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION, $producer->failedDeliveryAfter(1)?->errorCode);
+        $this->assertNull($producer->failedDeliveryAfter(2), 'Failures of messages queued before the given position are ignored.');
+    }
+
+    #[Test]
+    public function it_does_not_track_the_failures_of_messages_published_in_transactions(): void
+    {
+        Event::fake();
+        $this->mockKafkaProducer();
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+        $producer->transactionInitialized = true;
+        $producer->produce(Message::create('test-topic'));
+
+        // Committing the transaction fails instead, and the message of an aborted transaction fails as well.
+        $this->reportDelivery($producer, $this->failedDelivery(RD_KAFKA_RESP_ERR__MSG_TIMED_OUT));
+
+        $this->assertNull($producer->failedDeliveryAfter(0));
+        Event::assertDispatched(MessageDeliveryFailed::class);
     }
 
     #[Test]
@@ -107,6 +149,9 @@ final class ProducerTest extends LaravelKafkaTestCase
         Event::fake();
         $this->mockKafkaProducer();
 
+        $producer = new Producer(new Config('broker', ['orders']), new JsonSerializer);
+        $producer->produce($message = Message::create('test-topic'));
+
         $delivered = new RdKafkaMessage;
         $delivered->err = RD_KAFKA_RESP_ERR_NO_ERROR;
         $delivered->topic_name = 'orders';
@@ -114,16 +159,16 @@ final class ProducerTest extends LaravelKafkaTestCase
         $delivered->offset = 42;
         $delivered->key = 'order-1';
         $delivered->headers = [];
-        $delivered->opaque = 'message-id';
+        $delivered->opaque = '0:'.$message->getMessageIdentifier();
 
-        $this->reportDelivery(new Producer(new Config('broker', ['orders']), new JsonSerializer), $delivered);
+        $this->reportDelivery($producer, $delivered);
 
         Event::assertNotDispatched(MessageDeliveryFailed::class);
         Event::assertDispatched(MessageDelivered::class, fn (MessageDelivered $event) => $event->topic === 'orders'
             && $event->partition === 2
             && $event->offset === 42
             && $event->key === 'order-1'
-            && $event->getMessageIdentifier() === 'message-id'
+            && $event->getMessageIdentifier() === $message->getMessageIdentifier()
             && $event->connection === 'default');
     }
 
@@ -233,13 +278,14 @@ final class ProducerTest extends LaravelKafkaTestCase
         $this->app->bind(KafkaProducer::class, fn () => $kafkaProducer);
     }
 
-    private function failedDelivery(int $error): RdKafkaMessage
+    private function failedDelivery(int $error, int $position = 0): RdKafkaMessage
     {
         $message = new RdKafkaMessage;
         $message->err = $error;
         $message->topic_name = 'orders';
         $message->partition = 0;
         $message->headers = [];
+        $message->opaque = (string) $position;
 
         return $message;
     }

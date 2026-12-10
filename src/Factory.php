@@ -9,6 +9,7 @@ use Junges\Kafka\Config\ConnectionConfig;
 use Junges\Kafka\Consumers\Builder as ConsumerBuilder;
 use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Contracts\Middleware;
+use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Producers\PendingMessage;
 
 class Factory implements Manager
@@ -102,6 +103,35 @@ class Factory implements Manager
         foreach ($this->connections as $connection) {
             $connection->flush();
         }
+    }
+
+    /**
+     * Get how many messages were queued on each connection used so far.
+     *
+     * @return array<string, int>
+     */
+    public function producedMessages(): array
+    {
+        return array_map(fn (Connection $connection) => $connection->producedMessages(), $this->connections);
+    }
+
+    /**
+     * Get the delivery failure of a message queued on any connection after the given number of messages queued on
+     * it, as returned by producedMessages(), if Kafka did not deliver one of them.
+     *
+     * @param  array<string, int>  $producedMessages
+     */
+    public function failedDeliveryAfter(array $producedMessages): ?MessageDeliveryFailed
+    {
+        foreach ($this->connections as $name => $connection) {
+            $failure = $connection->failedDeliveryAfter($producedMessages[$name] ?? 0);
+
+            if ($failure instanceof MessageDeliveryFailed) {
+                return $failure;
+            }
+        }
+
+        return null;
     }
 
     /** {@inheritDoc} */

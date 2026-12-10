@@ -1433,6 +1433,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
             $rejected->topic_name = 'test-topic-dlq';
             $rejected->partition = 0;
             $rejected->headers = [];
+            $rejected->opaque = '0';
 
             $producer = $this->getPropertyWithReflection('deadLetterQueueProducer', $consumer);
             (new ReflectionMethod($producer, 'handleDeliveryReport'))->invoke($producer, $rejected);

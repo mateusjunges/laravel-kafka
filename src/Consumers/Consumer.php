@@ -22,6 +22,7 @@ use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
 use Junges\Kafka\Events\KafkaErrorOccurred;
+use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Events\MessageSentToDLQ;
 use Junges\Kafka\Events\OffsetCommitFailed;
 use Junges\Kafka\Events\OffsetsCommitted;
@@ -30,6 +31,7 @@ use Junges\Kafka\Events\PartitionsRevoked;
 use Junges\Kafka\Events\StartedConsumingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\ConsumerException;
+use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Factory;
 use Junges\Kafka\Message\Serializers\NullSerializer;
 use Junges\Kafka\MessageCounter;
@@ -108,6 +110,9 @@ class Consumer implements ConsumerContract
 
     /** @var array<int, mixed> The signals received while consuming, with their info, passed to the host process handlers once the consumer is closed. */
     private array $receivedSignals = [];
+
+    /** @var array<string, int>|null How many messages were queued on each connection when the handler started, or null outside of the handler. */
+    private ?array $producedMessagesBeforeHandling = null;
 
     /** @var array<string, true> Partitions that have reached EOF, keyed by "topic-partition". */
     private array $partitionsAtEof = [];
@@ -454,13 +459,14 @@ class Consumer implements ConsumerContract
     }
 
     /**
-     * Messages published by the handler are flushed before committing, and a commit without any
+     * Messages published by the handler are delivered before committing, and a commit without any
      * offset to commit is not an error. Other errors are thrown to the handler without being
      * logged here: one it does not catch fails the message, which is logged and reported.
      */
     private function runCommit(Closure $commit): void
     {
         $this->flushProducers();
+        $this->throwIfPublishedMessagesFailed();
 
         try {
             $commit();
@@ -627,25 +633,79 @@ class Consumer implements ConsumerContract
     }
 
     /**
-     * Messages published while handling a message are only queued. Flushing them before the offset
-     * is stored, or committed by the handler, makes sure they are delivered before the consumed
-     * message is committed, so they are not lost if the consumer crashes in between. Producers
-     * with nothing queued return right away, so consumers that don't publish pay nothing.
+     * Delivering the messages the handler publishes is part of handling a message: when Kafka does not deliver
+     * one of them, the attempt fails like when the handler throws, so the message is retried, sent to the dead
+     * letter queue, skipped or stops the consumer, instead of being committed while its output is lost.
+     *
+     * @throws ConsumerException
+     * @throws CouldNotPublishMessage
+     */
+    private function runHandler(ConsumerMessage $message): void
+    {
+        $this->producedMessagesBeforeHandling = $this->resolveProducers()?->producedMessages() ?? [];
+
+        try {
+            $this->config->getHandler()->handle($message, $this);
+
+            try {
+                $this->flushProducers();
+            } catch (CouldNotPublishMessage $exception) {
+                // Messages not delivered in time are still queued, and the next message would fail the same way, as the
+                // problem lies with Kafka rather than with the message, so the consumer stops without committing it.
+                throw ConsumerException::stoppedOnFailure($message, $exception);
+            }
+
+            $this->throwIfPublishedMessagesFailed();
+        } finally {
+            $this->producedMessagesBeforeHandling = null;
+        }
+    }
+
+    /**
+     * Throw when Kafka did not deliver one of the messages published since the handler started handling the current
+     * message. The failures of messages published before, which may be reported in the meantime, are ignored.
+     *
+     * @throws CouldNotPublishMessage
+     */
+    private function throwIfPublishedMessagesFailed(): void
+    {
+        if ($this->producedMessagesBeforeHandling === null) {
+            return;
+        }
+
+        $failure = $this->producers?->failedDeliveryAfter($this->producedMessagesBeforeHandling);
+
+        if ($failure instanceof MessageDeliveryFailed) {
+            throw CouldNotPublishMessage::deliveryFailed($failure);
+        }
+    }
+
+    /**
+     * Messages published while handling a message are only queued. Flushing them before the offset is stored,
+     * or committed, makes sure they are delivered before the consumed message is committed, so they are not
+     * lost if the consumer crashes in between. Producers with nothing queued return right away, so consumers
+     * that don't publish pay nothing.
      */
     private function flushProducers(): void
+    {
+        $this->resolveProducers()?->flush();
+    }
+
+    /** Get the manager whose producers are flushed, once the application resolved it. */
+    private function resolveProducers(): ?Factory
     {
         if (! $this->producers instanceof Factory && app()->resolved(Factory::class)) {
             $this->producers = app(Factory::class);
         }
 
-        $this->producers?->flush();
+        return $this->producers;
     }
 
     /**
      * Send a failed message to the dead letter queue, with its original payload, key and headers. The
      * message is delivered right away, so its offset is only stored once the dead letter queue has it.
      *
-     * @throws \Junges\Kafka\Exceptions\CouldNotPublishMessage
+     * @throws CouldNotPublishMessage
      */
     private function sendToDeadLetterQueue(ConsumerMessage $consumerMessage, Throwable $throwable, ?Message $message): void
     {

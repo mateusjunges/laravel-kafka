@@ -27,12 +27,12 @@ Every connection has a single producer, created the first time you publish a mes
 
 - When the application terminates, after the response is sent or the artisan command finishes.
 - After each queued job is processed, so messages published by a job are delivered before the queue worker picks the next one.
-- Before a consumer stores or commits the offset of a message, so messages published while handling it are delivered before it is committed, and are not lost if the consumer crashes in between.
+- Before a consumer stores or commits the offset of a message, so messages published while handling it are delivered before it is committed, and are not lost if the consumer crashes in between. When one of them can't be delivered, the consumed message fails instead of being committed, see [handling failed messages](../consuming-messages/handling-failed-messages.md).
 - When you call `Kafka::flush()`.
 
 Because there is nothing left to handle an exception when the application terminates, delivery failures at that point are reported to your exception handler instead of being thrown. The `Junges\Kafka\Events\CouldNotPublishMessage` event is dispatched as well.
 
-A successful flush means every queued message was handled, not that every message was delivered. A message can still fail on its own, for instance when its topic does not exist or it is not acknowledged within the `message.timeout.ms` producer option. For each of those, a `Junges\Kafka\Events\MessageDeliveryFailed` event is dispatched, with the topic, partition, key, payload, error and id of the message:
+Outside of consumers, a successful flush means every queued message was handled, not that every message was delivered. A message can still fail on its own, for instance when its topic does not exist or it is not acknowledged within the `message.timeout.ms` producer option. For each of those, a `Junges\Kafka\Events\MessageDeliveryFailed` event is dispatched, with the topic, partition, key, payload, error and id of the message:
 
 ```php
 use Illuminate\Support\Facades\Event;
