@@ -51,7 +51,7 @@ public function test_post_is_marked_as_published()
 }
 ```
 
-Only the topic name and the body of the messages are usually relevant. The partition and the offset default to `0`, the headers to an empty array, and the key and timestamp to `null`.
+Only the topic name and the body of the messages are usually relevant. The partition and the offset default to `0`, the headers to an empty array, and the key and timestamp to `null`. Like a real consumer, a faked consumer gives a message without an id a new one, so `getMessageIdentifier()` works in your handlers. The message your handler receives then has that header added, so compare it with the message you passed to `shouldReceiveMessages` without its headers.
 
 ### Failed messages
 
