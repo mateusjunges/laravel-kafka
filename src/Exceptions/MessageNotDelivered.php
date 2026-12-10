@@ -4,11 +4,7 @@ namespace Junges\Kafka\Exceptions;
 
 use Junges\Kafka\Events\MessageDeliveryFailed;
 
-/**
- * Thrown, or reported, when Kafka did not deliver a published message, for instance because its topic does
- * not exist or it was not acknowledged within "message.timeout.ms". The error code is the librdkafka error
- * of its delivery report, and the failure describes the message.
- */
+/** Thrown, or reported, when Kafka did not deliver a published message. The code is the librdkafka error of its delivery report. */
 class MessageNotDelivered extends CouldNotPublishMessage
 {
     public function __construct(public readonly MessageDeliveryFailed $failure)
@@ -20,8 +16,7 @@ class MessageNotDelivered extends CouldNotPublishMessage
     }
 
     /**
-     * Get the context added to the log entry when the exception is reported. The payload is left out, as it may
-     * hold personal data, and is available through the failure or the MessageDeliveryFailed event.
+     * The payload is left out, as it may hold personal data.
      *
      * @return array<string, mixed>
      */

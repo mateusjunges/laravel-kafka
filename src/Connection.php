@@ -206,8 +206,6 @@ class Connection
     }
 
     /**
-     * Get and forget the delivery failures of the messages queued on this connection from the given position until the given one.
-     *
      * @internal
      *
      * @return list<MessageDeliveryFailed>

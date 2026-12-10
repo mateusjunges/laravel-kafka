@@ -45,11 +45,7 @@ class Producer implements ProducerContract
     /** How many messages were queued on this producer, which is the position of the next one. */
     private int $producedMessages = 0;
 
-    /**
-     * The delivery failures of the messages Kafka did not deliver, by position, until they are pulled to be thrown or reported.
-     *
-     * @var array<int, MessageDeliveryFailed>
-     */
+    /** @var array<int, MessageDeliveryFailed> Delivery failures by message position, until they are pulled to be thrown or reported. */
     private array $failedDeliveries = [];
 
     public function __construct(

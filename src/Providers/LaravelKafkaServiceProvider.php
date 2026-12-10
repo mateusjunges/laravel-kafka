@@ -71,8 +71,7 @@ class LaravelKafkaServiceProvider extends ServiceProvider
 
     /**
      * There is nothing left to handle an exception at this point, so flush
-     * errors are reported instead of thrown. Flushing reports the
-     * messages Kafka did not deliver as well.
+     * errors are reported instead of thrown.
      */
     private function flushProducers(Container $app): void
     {

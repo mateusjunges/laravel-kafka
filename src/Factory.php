@@ -28,8 +28,8 @@ class Factory implements Manager
     protected array $consumerConfigurationCallbacks = [];
 
     /**
-     * How many messages were queued on each connection when each running consumer handler started. The consumer
-     * throws the delivery failures of the messages queued from then on, so they are not reported.
+     * How many messages were queued on each connection when each running consumer handler started. The consumer throws
+     * the failures of the messages queued from then on, so they are not reported.
      *
      * @var list<array<string, int>>
      */
@@ -108,8 +108,8 @@ class Factory implements Manager
     }
 
     /**
-     * Every connection is flushed, even when flushing one of them fails, and the messages Kafka did not deliver are
-     * reported, unless a consumer handler that published them throws them, before the first flush error is thrown.
+     * Every connection is flushed even when one of them fails, and undelivered messages are reported before the first
+     * flush error is thrown.
      *
      * {@inheritDoc}
      */
@@ -133,8 +133,7 @@ class Factory implements Manager
     }
 
     /**
-     * Report the messages Kafka did not deliver, except the ones published since a running consumer handler started,
-     * which the consumer throws instead, as the consumed message fails.
+     * Messages published since a running consumer handler started are skipped, as the consumer throws their failures.
      *
      * @internal
      */
@@ -153,9 +152,8 @@ class Factory implements Manager
     }
 
     /**
-     * Claim the delivery failures of the messages queued from now on, until they are released, so they are not
-     * reported while a consumer handler that throws them is running, for instance after a job it dispatched
-     * synchronously. Returns how many messages were queued on each connection.
+     * Keep the failures of the messages queued from now on from being reported until released, for instance when a job
+     * dispatched synchronously by a consumer handler flushes the producers.
      *
      * @internal
      *
@@ -166,11 +164,7 @@ class Factory implements Manager
         return $this->claimedDeliveries[] = $this->producedMessages();
     }
 
-    /**
-     * Release the last claim of delivery failures.
-     *
-     * @internal
-     */
+    /** @internal */
     public function releaseFailedDeliveries(): void
     {
         array_pop($this->claimedDeliveries);
@@ -187,8 +181,7 @@ class Factory implements Manager
     }
 
     /**
-     * Get and forget the delivery failures of the messages queued on every connection after the given number of
-     * messages queued on it, as returned by producedMessages(), or of every message when none is given.
+     * Get and forget the delivery failures of the messages queued on each connection after the given positions.
      *
      * @internal
      *

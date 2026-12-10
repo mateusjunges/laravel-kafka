@@ -642,8 +642,7 @@ class Consumer implements ConsumerContract
      */
     private function runHandler(ConsumerMessage $message): void
     {
-        // The manager is resolved before the handler runs, so the failures of the messages it publishes are claimed
-        // even when it publishes the first message of the process, and are thrown here instead of being reported.
+        // Resolved eagerly, so the failures are claimed even when the handler publishes the first message of the process.
         $this->producers ??= app(Factory::class);
         $this->producedMessagesBeforeHandling = $this->producers->claimFailedDeliveries();
 
