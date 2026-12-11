@@ -58,9 +58,13 @@ trait ManagesTransactions
     }
 
     /**
+     * Errors that are neither retriable, nor require an abort, nor fatal, like starting a transaction while
+     * another one is running, are thrown as they are, as the producer can still be used.
+     *
      * @throws TransactionShouldBeRetriedException
      * @throws TransactionShouldBeAbortedException
      * @throws TransactionFatalErrorException
+     * @throws KafkaErrorException
      */
     private function handleTransactionException(KafkaErrorException $exception): void
     {
@@ -72,6 +76,11 @@ trait ManagesTransactions
             throw TransactionShouldBeAbortedException::new($exception);
         }
 
+        if ($exception->isFatal() !== true) {
+            throw $exception;
+        }
+
+        $this->hasFatalError = true;
         $this->transactionInitialized = false;
 
         throw TransactionFatalErrorException::new($exception);

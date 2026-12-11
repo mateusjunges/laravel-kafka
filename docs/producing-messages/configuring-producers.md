@@ -106,4 +106,6 @@ Kafka::connection('payments')->transaction($callback, attempts: 5);
 
 As the callback may run more than once, avoid side effects in it other than publishing messages. Kafka allows a single producer at a time for each `transactional.id`: when a producer starts a transaction, older producers using the same id are fenced off and their transactions fail. Every process publishing transactions, such as each PHP-FPM worker or queue worker, must therefore use its own id, which is why the example includes the host name and the process id.
 
+Some errors are fatal, such as a producer being fenced off: `transaction` throws them without aborting the transaction, usually as a `Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException`, as the producer can't be used anymore. The connection then discards that producer, so the next message or transaction on it uses a new one. Transactions can't be nested: calling `transaction` from the callback of another transaction on the same connection throws a `LogicException`.
+
 [rdkafka_config]:https://github.com/confluentinc/librdkafka/blob/master/CONFIGURATION.md

@@ -11,7 +11,6 @@ use Junges\Kafka\Consumers\PartitionLag;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Events\MessageDeliveryFailed;
-use Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException;
 use Junges\Kafka\Producers\PendingMessage;
@@ -29,6 +28,8 @@ class Connection
     }
 
     private ?ProducerContract $producer = null;
+
+    private bool $inTransaction = false;
 
     /**
      * The configure consumer closure applies the configuration every consumer of this connection shares, such as the
@@ -86,6 +87,11 @@ class Connection
      */
     public function producer(): ProducerContract
     {
+        // librdkafka can't use a producer after a fatal error, like being fenced off by a newer transactional producer.
+        if ($this->producer?->hasFatalError()) {
+            $this->producer = null;
+        }
+
         return $this->producer ??= $this->makeProducer();
     }
 
@@ -94,7 +100,8 @@ class Connection
      * delivered all together, or not at all. Retriable errors starting or committing the transaction
      * are retried, and when Kafka requires the transaction to be aborted, it is aborted and the
      * callback runs again, up to the given number of attempts. When the callback throws, the
-     * transaction is aborted.
+     * transaction is aborted. After a fatal error, the producer can't be used anymore, so the next
+     * message published through this connection creates a new one.
      *
      * @template TReturn
      *
@@ -111,30 +118,16 @@ class Connection
             );
         }
 
-        $producer = $this->producer();
-        $retriable = fn (Throwable $exception) => $exception instanceof TransactionShouldBeRetriedException;
+        if ($this->inTransaction) {
+            throw new LogicException("A transaction is already running on the [{$this->getName()}] Kafka connection.");
+        }
 
-        for ($attempt = 1; ; $attempt++) {
-            // The first transaction also initializes the producer transactions, which fails with a retriable
-            // error while the transaction coordinator is not available yet, for instance on a new cluster.
-            retry($attempts, fn () => $producer->beginTransaction(), when: $retriable);
+        $this->inTransaction = true;
 
-            try {
-                $result = $callback($this);
-
-                retry($attempts, fn () => $producer->commitTransaction(), when: $retriable);
-
-                return $result;
-            } catch (TransactionFatalErrorException $exception) {
-                // The producer can't be used anymore, so there is no transaction left to abort.
-                throw $exception;
-            } catch (Throwable $exception) {
-                $this->abortTransaction($producer);
-
-                if (! $exception instanceof TransactionShouldBeAbortedException || $attempt >= $attempts) {
-                    throw $exception;
-                }
-            }
+        try {
+            return $this->runTransaction($this->producer(), $callback, $attempts);
+        } finally {
+            $this->inTransaction = false;
         }
     }
 
@@ -285,6 +278,42 @@ class Connection
         );
 
         return app(KafkaConsumer::class, ['conf' => $config->makeConf($config->getConsumerOptions())]);
+    }
+
+    /**
+     * @template TReturn
+     *
+     * @param  Closure(self): TReturn  $callback
+     * @return TReturn
+     */
+    private function runTransaction(ProducerContract $producer, Closure $callback, int $attempts): mixed
+    {
+        $retriable = fn (Throwable $exception) => $exception instanceof TransactionShouldBeRetriedException;
+
+        for ($attempt = 1; ; $attempt++) {
+            // The first transaction also initializes the producer transactions, which fails with a retriable
+            // error while the transaction coordinator is not available yet, for instance on a new cluster.
+            retry($attempts, fn () => $producer->beginTransaction(), when: $retriable);
+
+            try {
+                $result = $callback($this);
+
+                retry($attempts, fn () => $producer->commitTransaction(), when: $retriable);
+
+                return $result;
+            } catch (Throwable $exception) {
+                // After a fatal error, the producer can't be used anymore, so there is no transaction left to abort.
+                if ($producer->hasFatalError()) {
+                    throw $exception;
+                }
+
+                $this->abortTransaction($producer);
+
+                if (! $exception instanceof TransactionShouldBeAbortedException || $attempt >= $attempts) {
+                    throw $exception;
+                }
+            }
+        }
     }
 
     /** Abort the transaction, reporting a failure to do so instead of hiding the exception that caused it. */

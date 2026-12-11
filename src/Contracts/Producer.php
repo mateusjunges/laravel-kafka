@@ -39,10 +39,14 @@ interface Producer
      */
     public function flush(): void;
 
+    /** Whether the producer hit a fatal error, after which librdkafka can't use it anymore. */
+    public function hasFatalError(): bool;
+
     /**
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException
+     * @throws \RdKafka\KafkaErrorException
      */
     public function beginTransaction(int $timeoutInMilliseconds = 1000): void;
 
@@ -50,6 +54,7 @@ interface Producer
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException
+     * @throws \RdKafka\KafkaErrorException
      */
     public function abortTransaction(int $timeoutInMilliseconds = 1000): void;
 
@@ -57,6 +62,7 @@ interface Producer
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException
+     * @throws \RdKafka\KafkaErrorException
      */
     public function commitTransaction(int $timeoutInMilliseconds = 1000): void;
 }
