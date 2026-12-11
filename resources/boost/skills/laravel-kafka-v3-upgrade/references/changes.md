@@ -108,7 +108,7 @@ New features the user may want: `retryFailedMessages($times, backoffInMs: 1000)`
 
 ## Handlers and contracts
 
-Search for: `MessageConsumer`, `extends Consumer`, `Contracts\Consumer`, `CallableConsumer`, `producerKey(`, `ConsumerBuilder`, `InteractsWithConfigCallbacks`, `getConsumer()`.
+Search for: `MessageConsumer`, `ShouldQueue` in handlers, `extends Consumer`, `Contracts\Consumer`, `CallableConsumer`, `producerKey(`, `ConsumerBuilder`, `InteractsWithConfigCallbacks`, `getConsumer()`.
 
 | v2 | v3 |
 | --- | --- |
@@ -116,6 +116,7 @@ Search for: `MessageConsumer`, `extends Consumer`, `Contracts\Consumer`, `Callab
 | `class OrderHandler extends \Junges\Kafka\Contracts\Consumer` with `handle(ConsumerMessage $message, MessageConsumer $consumer)` | `class OrderHandler implements \Junges\Kafka\Contracts\Handler` with `__invoke(ConsumerMessage $message, Consumer $consumer): void`, or a consumer class extending `Junges\Kafka\KafkaConsumer`. When the code moves into a consumer class, delete the old class once nothing references it. |
 | Overriding `failed(string $message, string $topic, Throwable $exception)` | `failed(ConsumerMessage $message, Throwable $exception): void` on a consumer class, or `->onMessageFailed(...)` on the builder. It is a notification and can't prevent the failure handling. |
 | Overriding `producerKey()` | Remove it. Dead letter queue messages keep their key. |
+| Handlers implementing `Illuminate\Contracts\Queue\ShouldQueue`, with optional `onQueue()` and `onConnection()` methods | v3 ignores the interface and runs them in the consumer, without any error. Remove `ShouldQueue` and those methods, and dispatch a job from `__invoke()` with the data it needs, on the connection and queue the handler used, such as `ProcessOrder::dispatch($message->getBody())->onConnection('redis')->onQueue('orders')`. A handler without `onQueue()` used the queue named `default`. The offset is stored once the job is dispatched, as in v2, and the consumer middlewares run before the job is dispatched instead of inside it. Ask the user, see step 3 of the skill. |
 | `Junges\Kafka\Consumers\CallableConsumer` | `Junges\Kafka\Consumers\MessageHandler` |
 | `new Config(consumer: ...)`, `$config->getConsumer()` | `new Config(handler: ...)`, `$config->getHandler()` |
 | Type hints on `Junges\Kafka\Contracts\ConsumerBuilder` | `Junges\Kafka\Consumers\Builder` |
@@ -157,7 +158,13 @@ class OrdersConsumer extends KafkaConsumer
 }
 ```
 
-Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The `--max-messages`, `--max-time` and `--stop-when-empty` options are available. Other methods of consumer classes: `connection()`, `tries()` (total attempts including the first, like a job's `$tries`, default 1), `backoff()` (seconds, like a job's backoff), `shouldSkipFailedMessage(Throwable $exception)`, `middleware()`, `failed()`, and `configure(Builder $builder): void` for anything else, which changes the builder in place and returns nothing. Consumer classes are resolved from the container, so their constructor can receive dependencies.
+Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The v2 option names make the command fail. Remove `--maxMessage`: v2 ignored it, so its consumers never stopped after a number of messages, and `--max-messages` would add a limit they never had. Replace `--maxTime` with `--max-time`, and remove it when it was `0`, which meant no limit and is now rejected. The new `--stop-when-empty` option stops the consumer once there are no messages left. Move `--deserializer` to the `consumer.deserializer` key of the connection, or to `$builder->withDeserializer()` in `configure()`, and `--securityProtocol` to the `security_protocol` key of the connection. Drop `--commit`.
+
+When the invocation had no `--groupId`, the consumer class must return `'anonymous'` from `group()`. v2 ran those consumers in the `anonymous` group, whatever `KAFKA_CONSUMER_GROUP_ID` was set to, and a consumer class without `group()` uses the group of the connection, which has no committed offsets.
+
+The v2 command always auto committed, ignoring `KAFKA_AUTO_COMMIT`. When the application sets it to `false`, call `$builder->withAutoCommit()` in `configure()`.
+
+Other methods of consumer classes: `connection()`, `tries()` (total attempts including the first, like a job's `$tries`, default 1), `backoff()` (seconds, like a job's backoff), `shouldSkipFailedMessage(Throwable $exception)`, `middleware()`, `failed()`, and `configure(Builder $builder): void` for anything else, which changes the builder in place and returns nothing. Consumer classes are resolved from the container, so their constructor can receive dependencies.
 
 ## The kafka:restart command
 
