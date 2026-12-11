@@ -264,6 +264,46 @@ final class TransactionTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function transactions_wait_30_seconds_for_kafka_by_default(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        $kafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $kafka->shouldReceive('initTransactions')->once()->with(30000);
+        $kafka->shouldReceive('commitTransaction')->once()->with(30000);
+        $kafka->shouldReceive('abortTransaction')->once()->with(30000);
+        $this->app->bind(KafkaProducer::class, fn () => $kafka);
+
+        Kafka::connection()->transaction(fn () => null);
+
+        try {
+            Kafka::connection()->transaction(fn () => throw new RuntimeException('The callback failed.'));
+        } catch (RuntimeException) {
+        }
+    }
+
+    #[Test]
+    public function the_transaction_timeout_can_be_configured_and_overridden(): void
+    {
+        config(['kafka.connections.default.producer' => [
+            'transaction_timeout_ms' => 45000,
+            'options' => ['transactional.id' => 'app'],
+        ]]);
+
+        $kafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $kafka->shouldReceive('initTransactions')->once()->with(45000);
+        $kafka->shouldReceive('commitTransaction')->once()->with(45000);
+        $kafka->shouldReceive('abortTransaction')->once()->with(5000);
+        $this->app->bind(KafkaProducer::class, fn () => $kafka);
+
+        Kafka::connection()->transaction(fn () => null);
+
+        $producer = Kafka::connection()->producer();
+        $producer->beginTransaction();
+        $producer->abortTransaction(5000);
+    }
+
+    #[Test]
     public function it_requires_a_transactional_id(): void
     {
         $this->expectException(LogicException::class);

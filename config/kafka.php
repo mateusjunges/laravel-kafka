@@ -43,6 +43,13 @@ return [
                 'flush_retry_sleep_ms' => 100,
 
                 /*
+                 | How long to wait for Kafka when initializing, committing or aborting a transaction, on
+                 | connections with a transactional.id. They take longer than publishing a message, as the
+                 | transaction coordinator writes to its log, so allow for the latency of your cluster.
+                 */
+                'transaction_timeout_ms' => 30000,
+
+                /*
                  | The class used to serialize the messages published through this connection, resolved from the
                  | service container. When null, the MessageSerializer bound in the container is used, which is
                  | the JSON serializer by default.

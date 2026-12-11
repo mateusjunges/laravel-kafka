@@ -28,6 +28,7 @@ final readonly class ConnectionConfig
         public int $flushTimeoutInMs = 1000,
         public int $flushRetries = 10,
         public int $flushRetrySleepInMs = 100,
+        public int $transactionTimeoutInMs = 30000,
         public array $callbacks = [],
         public ?string $serializer = null,
         public ?string $deserializer = null,
@@ -63,6 +64,7 @@ final readonly class ConnectionConfig
             flushTimeoutInMs: (int) ($producer['flush_timeout_ms'] ?? 1000),
             flushRetries: (int) ($producer['flush_retries'] ?? 10),
             flushRetrySleepInMs: (int) ($producer['flush_retry_sleep_ms'] ?? 100),
+            transactionTimeoutInMs: (int) ($producer['transaction_timeout_ms'] ?? 30000),
             serializer: $producer['serializer'] ?? null,
             deserializer: $consumer['deserializer'] ?? null,
         );

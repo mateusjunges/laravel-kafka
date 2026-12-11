@@ -251,6 +251,7 @@ class Connection
                 flushRetries: $connection->flushRetries,
                 flushTimeoutInMs: $connection->flushTimeoutInMs,
                 flushRetrySleepInMs: $connection->flushRetrySleepInMs,
+                transactionTimeoutInMs: $connection->transactionTimeoutInMs,
                 connection: $connection->name,
             ),
             'serializer' => app($connection->serializer ?? MessageSerializer::class),

@@ -45,26 +45,33 @@ interface Producer
     public function hasFatalError(): bool;
 
     /**
+     * Start a transaction. The first one also initializes the transactions of the producer, waiting for the given
+     * timeout, or for the transaction timeout of the connection when none is given.
+     *
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException
      * @throws \RdKafka\KafkaErrorException
      */
-    public function beginTransaction(int $timeoutInMilliseconds = 1000): void;
+    public function beginTransaction(?int $timeoutInMilliseconds = null): void;
 
     /**
+     * Abort the transaction, waiting for the given timeout, or for the transaction timeout of the connection.
+     *
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException
      * @throws \RdKafka\KafkaErrorException
      */
-    public function abortTransaction(int $timeoutInMilliseconds = 1000): void;
+    public function abortTransaction(?int $timeoutInMilliseconds = null): void;
 
     /**
+     * Commit the transaction, waiting for the given timeout, or for the transaction timeout of the connection.
+     *
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException
      * @throws \Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException
      * @throws \RdKafka\KafkaErrorException
      */
-    public function commitTransaction(int $timeoutInMilliseconds = 1000): void;
+    public function commitTransaction(?int $timeoutInMilliseconds = null): void;
 }

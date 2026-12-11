@@ -86,6 +86,7 @@ class Config
         public readonly int $flushRetries = 10,
         public readonly int $flushTimeoutInMs = 1000,
         public readonly int $flushRetrySleepInMs = 100,
+        public readonly int $transactionTimeoutInMs = 30000,
         public readonly int $consumerTimeoutInMs = 2000,
         private readonly bool|Closure $skipFailedMessages = false,
         private readonly int $failedMessageRetries = 0,
