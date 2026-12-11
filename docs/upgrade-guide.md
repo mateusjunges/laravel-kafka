@@ -3,7 +3,7 @@ title: Upgrade guide
 weight: 6
 ---
 
-## Upgrade to v3.0 from v2.11
+## Upgrade to v3.0 from v2.x
 
 Version 3.0 has many breaking changes. The ones most likely to affect your application are:
 
@@ -44,7 +44,7 @@ The configuration file now defines named connections, each one pointing to a Kaf
 php artisan vendor:publish --tag=laravel-kafka-config --force
 ```
 
-| v2.11 | v3.0 |
+| v2.x | v3.0 |
 | --- | --- |
 | `brokers` | `connections.default.brokers` |
 | `securityProtocol` | `connections.default.security_protocol` |
@@ -64,7 +64,7 @@ The default consumer group is now named after your application, the slug of `APP
 
 Three environment variables were renamed. Rename them in your `.env` files and deployment configuration, as the old names are no longer read:
 
-| v2.11 | v3.0 |
+| v2.x | v3.0 |
 | --- | --- |
 | `KAFKA_MECHANISMS` | `KAFKA_MECHANISM` |
 | `MESSAGE_ID_KEY` | `KAFKA_MESSAGE_ID_KEY` |
@@ -83,7 +83,7 @@ See the [connections](/advanced-usage/connections) documentation for details.
 `Kafka::publish()` and `Kafka::publishSync()` now accept the topic instead of the broker, and return a `Junges\Kafka\Producers\PendingMessage`. The brokers come from the connection, use `Kafka::connection('name')->publish()` to publish to another cluster.
 
 ```php
-// v2.11
+// v2.x
 Kafka::publish('broker')->onTopic('orders')->withKafkaKey('key')->withBody($body)->send();
 
 // v3.0
@@ -288,7 +288,7 @@ Middleware classes given by name, such as `withMiddleware(LogMessages::class)`, 
 
 The consumer builder methods that stop the consumer were renamed, to read as a family and to make the units explicit. They match the options of the `kafka:consume` command:
 
-| v2.11 | v3.0 |
+| v2.x | v3.0 |
 | --- | --- |
 | `withMaxMessages()` | `stopAfterMessages()` |
 | `withMaxTime()` | `stopAfterSeconds()` |
@@ -308,7 +308,7 @@ The `withSecurityProtocol()` method of the consumer builder was removed, as a co
 
 The methods setting librdkafka configuration callbacks were renamed, on both the consumer builder and connections:
 
-| v2.11 | v3.0 |
+| v2.x | v3.0 |
 | --- | --- |
 | `withErrorCb()` | `onError()` |
 | `withLogCb()` | `onLog()` |

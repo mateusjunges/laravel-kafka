@@ -2,6 +2,41 @@
 
 All relevant changes to `mateusjunges/laravel-kafka` will be documented here.
 
+##[2026-12-11 v3.0.0](https://github.com/mateusjunges/laravel-kafka/compare/v2.13.1...v3.0.0)
+> This is a major release with many breaking changes. Follow the [upgrade guide](https://github.com/mateusjunges/laravel-kafka/blob/master/docs/upgrade-guide.md) to upgrade from v2, or the `laravel-kafka-v3-upgrade` skill the package ships for AI agents.
+
+* Release Laravel Kafka v3, with named connections, asynchronous publishing on a single producer per connection, transactions, consumer classes run by `kafka:consume`, failed messages that stop the consumer instead of being lost when no dead letter queue is configured, retries with a backoff per attempt, offsets stored after each message and committed in the background, and requiring PHP 8.3+ and Laravel 12+ by [@mateusjunges](https://github.com/mateusjunges) in [#367](https://github.com/mateusjunges/laravel-kafka/pull/367)
+* Name consumers, dispatch events for their lifecycle and rebalances, and add pausing partitions and consumer lag by [@mateusjunges](https://github.com/mateusjunges) in [#397](https://github.com/mateusjunges/laravel-kafka/pull/397)
+* Pass signals to the handlers of the host process once the consumer is closed by [@mateusjunges](https://github.com/mateusjunges) in [#398](https://github.com/mateusjunges/laravel-kafka/pull/398)
+* Tell the connection in the producer events by [@mateusjunges](https://github.com/mateusjunges) in [#401](https://github.com/mateusjunges/laravel-kafka/pull/401)
+* Throw commit errors without logging them by [@mateusjunges](https://github.com/mateusjunges) in [#406](https://github.com/mateusjunges/laravel-kafka/pull/406)
+* Throw when Kafka rejects synchronous and dead letter queue messages, and retry starting transactions by [@mateusjunges](https://github.com/mateusjunges) in [#407](https://github.com/mateusjunges/laravel-kafka/pull/407)
+* Fail consumed messages whose handlers publish messages Kafka does not deliver by [@mateusjunges](https://github.com/mateusjunges) in [#408](https://github.com/mateusjunges/laravel-kafka/pull/408)
+* Report queued messages Kafka does not deliver by [@mateusjunges](https://github.com/mateusjunges) in [#409](https://github.com/mateusjunges/laravel-kafka/pull/409)
+* Report consumer errors through the Laravel exception handler only by [@mateusjunges](https://github.com/mateusjunges) in [#410](https://github.com/mateusjunges/laravel-kafka/pull/410)
+* Document the Go and Rust ports in the README by [@mateusjunges](https://github.com/mateusjunges) in [#411](https://github.com/mateusjunges/laravel-kafka/pull/411)
+* Write a line for each message in `kafka:consume` and fail without a stack trace by [@mateusjunges](https://github.com/mateusjunges) in [#412](https://github.com/mateusjunges/laravel-kafka/pull/412)
+* Give consumed messages an id in faked consumers like real consumers do by [@mateusjunges](https://github.com/mateusjunges) in [#413](https://github.com/mateusjunges/laravel-kafka/pull/413)
+* Replace the producer of a connection after a fatal transaction error by [@mateusjunges](https://github.com/mateusjunges) in [#414](https://github.com/mateusjunges/laravel-kafka/pull/414)
+* Fix the consumer message and time limits by [@mateusjunges](https://github.com/mateusjunges) in [#415](https://github.com/mateusjunges/laravel-kafka/pull/415)
+* Throw a clear exception when publishing on a transactional connection outside a transaction by [@mateusjunges](https://github.com/mateusjunges) in [#416](https://github.com/mateusjunges/laravel-kafka/pull/416)
+* Make the transaction timeout configurable and default it to 30 seconds by [@mateusjunges](https://github.com/mateusjunges) in [#417](https://github.com/mateusjunges/laravel-kafka/pull/417)
+* Follow the tries and backoff conventions of queued jobs in consumer classes by [@mateusjunges](https://github.com/mateusjunges) in [#418](https://github.com/mateusjunges/laravel-kafka/pull/418)
+* Rename `skipFailedMessages()` of consumer classes to `shouldSkipFailedMessage()` by [@mateusjunges](https://github.com/mateusjunges) in [#419](https://github.com/mateusjunges/laravel-kafka/pull/419)
+* Make the `dlq()` method of consumer classes return the topic name or null by [@mateusjunges](https://github.com/mateusjunges) in [#420](https://github.com/mateusjunges/laravel-kafka/pull/420)
+* Make the `configure()` method of consumer classes return void by [@mateusjunges](https://github.com/mateusjunges) in [#421](https://github.com/mateusjunges/laravel-kafka/pull/421)
+* Forward `transaction()` and `lag()` to the default connection and keep delivery tracking out of the producer contract by [@mateusjunges](https://github.com/mateusjunges) in [#422](https://github.com/mateusjunges/laravel-kafka/pull/422)
+* Make the builder method names consistent by [@mateusjunges](https://github.com/mateusjunges) in [#423](https://github.com/mateusjunges/laravel-kafka/pull/423)
+* Speed up publishing messages asynchronously by [@mateusjunges](https://github.com/mateusjunges) in [#424](https://github.com/mateusjunges/laravel-kafka/pull/424)
+* Make the event names and exception properties consistent by [@mateusjunges](https://github.com/mateusjunges) in [#425](https://github.com/mateusjunges/laravel-kafka/pull/425)
+* Rename the cache store key and the Kafka environment variables by [@mateusjunges](https://github.com/mateusjunges) in [#426](https://github.com/mateusjunges/laravel-kafka/pull/426)
+* Rename the `kafka:restart-consumers` command to `kafka:restart` by [@mateusjunges](https://github.com/mateusjunges) in [#427](https://github.com/mateusjunges/laravel-kafka/pull/427)
+* Add the original message and failure context to dead letter queue headers by [@mateusjunges](https://github.com/mateusjunges) in [#428](https://github.com/mateusjunges/laravel-kafka/pull/428)
+* Record the messages faked consumers send to the dead letter queue as published by [@mateusjunges](https://github.com/mateusjunges) in [#429](https://github.com/mateusjunges/laravel-kafka/pull/429)
+* Fix outdated and broken examples in the docs by [@mateusjunges](https://github.com/mateusjunges) in [#430](https://github.com/mateusjunges/laravel-kafka/pull/430)
+* Cover queued handlers and the `kafka:consume` group and options in the v3 upgrade guide by [@mateusjunges](https://github.com/mateusjunges) in [#431](https://github.com/mateusjunges/laravel-kafka/pull/431)
+* Fix gaps found by upgrading an app with the v3 upgrade skill by [@mateusjunges](https://github.com/mateusjunges) in [#432](https://github.com/mateusjunges/laravel-kafka/pull/432)
+
 ##[2026-10-23 v2.13.1](https://github.com/mateusjunges/laravel-kafka/compare/v2.13.0...v2.13.1)
 * Rethrow the original exception when a manual commit with `commit()` or `commitAsync()` fails, instead of a `TypeError` from the logger when committing without arguments, with a `ConsumerMessage` or with an array of `TopicPartition` ([#404](https://github.com/mateusjunges/laravel-kafka/issues/404)) by [@mateusjunges](https://github.com/mateusjunges) in [#405](https://github.com/mateusjunges/laravel-kafka/pull/405)
 
