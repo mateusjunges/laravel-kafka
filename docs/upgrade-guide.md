@@ -98,7 +98,9 @@ The id of a `Junges\Kafka\Message\Message` is now generated once, when the messa
 
 `send()` now returns `void`. It used to return `true` even when the message was only queued.
 
-The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\MessageProducer` contract were removed. The `Junges\Kafka\Contracts\Producer` contract methods changed: `produce()` returns `void` and accepts an optional serializer, and `flush()` returns `void`. The new `produceSync()` method delivers a message right away, and throws a `CouldNotPublishMessage` exception when Kafka does not acknowledge it, and the new `producedMessages()` and `pullFailedDeliveries()` methods tell consumers whether the messages their handlers published were delivered, and the application which messages to report. Custom implementations of the contract must add them.
+The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\MessageProducer` contract were removed. The `Junges\Kafka\Contracts\Producer` contract methods changed: `produce()` returns `void` and accepts an optional serializer, and `flush()` returns `void`. The new `produceSync()` method delivers a message right away, and throws a `CouldNotPublishMessage` exception when Kafka does not acknowledge it, and the new `producedMessages()` and `pullFailedDeliveries()` methods tell consumers whether the messages their handlers published were delivered, and the application which messages to report. The new `hasFatalError()` method tells the connection when librdkafka can no longer use the producer, so it creates a new one. Custom implementations of the contract must add them.
+
+Transaction errors that are neither retriable, nor require an abort, nor fatal are now thrown as the original `RdKafka\KafkaErrorException`, instead of a `TransactionFatalErrorException`, as the producer can still be used.
 
 ### Consuming messages
 

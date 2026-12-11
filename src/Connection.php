@@ -11,7 +11,6 @@ use Junges\Kafka\Consumers\PartitionLag;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Events\MessageDeliveryFailed;
-use Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException;
 use Junges\Kafka\Producers\PendingMessage;
@@ -29,6 +28,8 @@ class Connection
     }
 
     private ?ProducerContract $producer = null;
+
+    private bool $inTransaction = false;
 
     /**
      * The configure consumer closure applies the configuration every consumer of this connection shares, such as the
@@ -86,6 +87,11 @@ class Connection
      */
     public function producer(): ProducerContract
     {
+        // librdkafka can't use a producer after a fatal error, like being fenced off by a newer transactional producer.
+        if ($this->producer?->hasFatalError()) {
+            $this->producer = null;
+        }
+
         return $this->producer ??= $this->makeProducer();
     }
 
@@ -94,8 +100,8 @@ class Connection
      * delivered all together, or not at all. Retriable errors starting or committing the transaction
      * are retried, and when Kafka requires the transaction to be aborted, it is aborted and the
      * callback runs again, up to the given number of attempts. When the callback throws, the
-     * transaction is aborted. After a fatal error, the producer can't be used anymore, so it is
-     * discarded and the next message published through this connection creates a new one.
+     * transaction is aborted. After a fatal error, the producer can't be used anymore, so the next
+     * message published through this connection creates a new one.
      *
      * @template TReturn
      *
@@ -112,17 +118,16 @@ class Connection
             );
         }
 
-        $producer = $this->producer();
+        if ($this->inTransaction) {
+            throw new LogicException("A transaction is already running on the [{$this->getName()}] Kafka connection.");
+        }
+
+        $this->inTransaction = true;
 
         try {
-            return $this->runTransaction($producer, $callback, $attempts);
-        } catch (TransactionFatalErrorException $exception) {
-            // The producer can't be used anymore, so the next message published through this connection gets a new one.
-            if ($this->producer === $producer) {
-                $this->producer = null;
-            }
-
-            throw $exception;
+            return $this->runTransaction($this->producer(), $callback, $attempts);
+        } finally {
+            $this->inTransaction = false;
         }
     }
 
@@ -296,10 +301,12 @@ class Connection
                 retry($attempts, fn () => $producer->commitTransaction(), when: $retriable);
 
                 return $result;
-            } catch (TransactionFatalErrorException $exception) {
-                // There is no transaction left to abort.
-                throw $exception;
             } catch (Throwable $exception) {
+                // After a fatal error, the producer can't be used anymore, so there is no transaction left to abort.
+                if ($producer->hasFatalError()) {
+                    throw $exception;
+                }
+
                 $this->abortTransaction($producer);
 
                 if (! $exception instanceof TransactionShouldBeAbortedException || $attempt >= $attempts) {

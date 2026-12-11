@@ -2,11 +2,13 @@
 
 namespace Junges\Kafka\Tests\Producers;
 
+use Junges\Kafka\Config\Config;
 use Junges\Kafka\Connection;
 use Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException;
 use Junges\Kafka\Facades\Kafka;
+use Junges\Kafka\Message\Serializers\JsonSerializer;
 use Junges\Kafka\Producers\Producer;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use LogicException;
@@ -14,17 +16,23 @@ use Mockery as m;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use RdKafka\Exception as RdKafkaException;
 use RdKafka\KafkaErrorException;
+use RdKafka\Producer as KafkaProducer;
+use RdKafka\ProducerTopic;
 use RuntimeException;
+use Throwable;
+use WeakReference;
 
 final class TransactionTest extends LaravelKafkaTestCase
 {
     public static function fatalErrorSteps(): array
     {
         return [
-            'beginning the transaction' => ['begin'],
-            'running the callback' => ['callback'],
-            'committing the transaction' => ['commit'],
+            'beginning the transaction' => ['begin', TransactionFatalErrorException::class],
+            'publishing in the callback' => ['publish', RdKafkaException::class],
+            'committing the transaction' => ['commit', TransactionFatalErrorException::class],
+            'aborting the transaction' => ['abort', RuntimeException::class],
         ];
     }
 
@@ -146,54 +154,107 @@ final class TransactionTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    public function it_does_not_abort_after_a_fatal_error(): void
-    {
-        $producer = $this->mockTransactionalProducer();
-        $producer->shouldReceive('beginTransaction')->once();
-        $producer->shouldReceive('commitTransaction')->once()->andThrow(
-            TransactionFatalErrorException::new(new KafkaErrorException('Fatal', 1, 'fatal', true, false, false))
-        );
-        $producer->shouldNotReceive('abortTransaction');
-
-        $this->expectException(TransactionFatalErrorException::class);
-
-        Kafka::connection()->transaction(fn () => null);
-    }
-
-    #[Test]
     #[DataProvider('fatalErrorSteps')]
-    public function it_replaces_the_producer_after_a_fatal_error(string $failingStep): void
+    public function it_replaces_the_producer_after_a_fatal_error(string $failingStep, string $expectedException): void
     {
         config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
 
-        $fatal = fn () => throw TransactionFatalErrorException::new(new KafkaErrorException('Fenced', 1, 'fenced', true, false, false));
+        $fatal = fn () => throw new KafkaErrorException('Fenced', RD_KAFKA_RESP_ERR__FENCED, 'fenced', true, false, false);
 
-        $deadProducer = m::mock(Producer::class);
-        $deadProducer->shouldReceive('flush')->byDefault();
-        $deadProducer->shouldReceive('beginTransaction')->andReturnUsing($failingStep === 'begin' ? $fatal : fn () => null);
-        $deadProducer->shouldReceive('commitTransaction')->andReturnUsing($fatal);
-        $deadProducer->shouldNotReceive('abortTransaction');
+        $topic = m::mock(ProducerTopic::class);
+        $topic->shouldReceive('producev')->andReturnUsing(
+            $failingStep === 'publish' ? fn () => throw new RdKafkaException('Local: Fatal error', RD_KAFKA_RESP_ERR__FATAL) : fn () => null
+        );
 
-        $newProducer = m::mock(Producer::class);
-        $newProducer->shouldReceive('flush')->byDefault();
-        $newProducer->shouldReceive('beginTransaction')->once();
-        $newProducer->shouldReceive('commitTransaction')->once();
+        $fencedKafka = $this->mockTransactionalKafka($topic);
+        $fencedKafka->shouldReceive('initTransactions')->andReturnUsing($failingStep === 'begin' ? $fatal : fn () => null);
+        $fencedKafka->shouldReceive('commitTransaction')->andReturnUsing($fatal);
+        $fencedKafka->shouldReceive('abortTransaction')->times($failingStep === 'abort' ? 1 : 0)->andReturnUsing($fatal);
 
-        $producers = [$deadProducer, $newProducer];
-        $this->app->bind(Producer::class, function () use (&$producers) {
-            return array_shift($producers);
+        $newKafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class, ['producev' => null]));
+        $newKafka->shouldReceive('initTransactions')->once();
+        $newKafka->shouldReceive('commitTransaction')->once();
+
+        $instances = [$fencedKafka, $newKafka];
+        $this->app->bind(KafkaProducer::class, function () use (&$instances) {
+            return array_shift($instances);
         });
 
         $connection = Kafka::connection();
 
         try {
-            $connection->transaction(fn () => $failingStep === 'callback' ? $fatal() : null);
-            $this->fail('The fatal error was not thrown.');
-        } catch (TransactionFatalErrorException) {
+            $connection->transaction(function (Connection $connection) use ($failingStep) {
+                $connection->publish('ledger')->withBody(['amount' => 10])->send();
+
+                if ($failingStep === 'abort') {
+                    throw new RuntimeException('The callback failed.');
+                }
+            });
+
+            $this->fail('The transaction did not fail.');
+        } catch (Throwable $exception) {
+            $this->assertInstanceOf($expectedException, $exception);
         }
 
-        $this->assertSame('done', $connection->transaction(fn () => 'done'));
-        $this->assertSame($newProducer, $connection->producer());
+        $this->assertTrue($connection->producer()->hasFatalError() === false, 'The connection replaced its producer.');
+
+        $this->assertSame('done', $connection->transaction(function (Connection $connection) {
+            $connection->publish('ledger')->withBody(['amount' => 20])->send();
+
+            return 'done';
+        }));
+    }
+
+    #[Test]
+    public function it_keeps_the_producer_after_an_error_that_is_not_fatal(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        $kafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $kafka->shouldReceive('initTransactions')->once();
+        $kafka->shouldReceive('commitTransaction')->andThrow(new KafkaErrorException('Invalid state', RD_KAFKA_RESP_ERR__STATE, 'state', false, false, false));
+        $kafka->shouldReceive('abortTransaction')->once();
+        $this->app->bind(KafkaProducer::class, fn () => $kafka);
+
+        $connection = Kafka::connection();
+        $producer = $connection->producer();
+
+        try {
+            $connection->transaction(fn () => null);
+            $this->fail('The transaction did not fail.');
+        } catch (KafkaErrorException $exception) {
+            $this->assertSame(RD_KAFKA_RESP_ERR__STATE, $exception->getCode());
+        }
+
+        $this->assertSame($producer, $connection->producer());
+    }
+
+    #[Test]
+    public function it_does_not_allow_nested_transactions(): void
+    {
+        $producer = $this->mockTransactionalProducer();
+        $producer->shouldReceive('beginTransaction')->once();
+        $producer->shouldReceive('abortTransaction')->once();
+        $producer->shouldNotReceive('commitTransaction');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('A transaction is already running on the [default] Kafka connection.');
+
+        Kafka::connection()->transaction(fn (Connection $connection) => $connection->transaction(fn () => null));
+    }
+
+    #[Test]
+    public function a_producer_is_freed_once_nothing_uses_it(): void
+    {
+        $producer = $this->app->make(Producer::class, [
+            'config' => new Config(broker: 'localhost:9092', topics: []),
+            'serializer' => new JsonSerializer,
+        ]);
+
+        $reference = WeakReference::create($producer);
+        unset($producer);
+
+        $this->assertNull($reference->get(), 'The librdkafka callbacks keep the producer alive.');
     }
 
     #[Test]
@@ -225,10 +286,22 @@ final class TransactionTest extends LaravelKafkaTestCase
 
         $producer = m::mock(Producer::class);
         $producer->shouldReceive('flush')->byDefault();
+        $producer->shouldReceive('hasFatalError')->andReturnFalse()->byDefault();
 
         $this->app->bind(Producer::class, fn () => $producer);
 
         return $producer;
+    }
+
+    private function mockTransactionalKafka(ProducerTopic $topic): MockInterface
+    {
+        $kafka = m::mock(KafkaProducer::class);
+        $kafka->shouldReceive('newTopic')->andReturn($topic);
+        $kafka->shouldReceive('poll');
+        $kafka->shouldReceive('flush')->andReturn(RD_KAFKA_RESP_ERR_NO_ERROR);
+        $kafka->shouldReceive('beginTransaction');
+
+        return $kafka;
     }
 
     /** Throw the exception the given number of times, and then succeed. */

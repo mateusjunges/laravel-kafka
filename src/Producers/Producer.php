@@ -19,16 +19,20 @@ use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Exceptions\MessageNotDelivered;
 use RdKafka\Conf;
+use RdKafka\Exception as RdKafkaException;
 use RdKafka\Message;
 use RdKafka\Producer as KafkaProducer;
 use RdKafka\ProducerTopic;
 use Throwable;
+use WeakReference;
 
 class Producer implements ProducerContract
 {
     use ManagesTransactions;
 
     public bool $transactionInitialized = false;
+
+    private bool $hasFatalError = false;
 
     private readonly KafkaProducer $producer;
 
@@ -120,6 +124,12 @@ class Producer implements ProducerContract
     }
 
     /** {@inheritDoc} */
+    public function hasFatalError(): bool
+    {
+        return $this->hasFatalError;
+    }
+
+    /** {@inheritDoc} */
     public function producedMessages(): int
     {
         return $this->producedMessages;
@@ -180,23 +190,27 @@ class Producer implements ProducerContract
         $callbacks = $this->config->getConfigCallbacks();
         $conf = $this->config->makeConf($options, exceptCallbacks: ['setDrMsgCb', 'setStatsCb', 'setErrorCb']);
 
+        // The callbacks are kept by librdkafka, which PHP can't see, so they hold the producer weakly. Otherwise, the
+        // producer and its librdkafka instance would keep each other alive, and a discarded producer would never be freed.
+        $producer = WeakReference::create($this);
+
         // Delivery failures of queued messages are only reported to this callback, so they are dispatched
         // as events, before calling the delivery report callback registered on the connection, if any.
-        $conf->setDrMsgCb(function (KafkaProducer $kafka, Message $message) use ($callbacks): void {
-            $this->handleDeliveryReport($message);
+        $conf->setDrMsgCb(static function (KafkaProducer $kafka, Message $message) use ($producer, $callbacks): void {
+            $producer->get()?->handleDeliveryReport($message);
 
             if (isset($callbacks['setDrMsgCb'])) {
                 $callbacks['setDrMsgCb']($kafka, $message);
             }
         });
 
-        $conf->setStatsCb(function (mixed $kafka, string $statistics, int $length) use ($callbacks): void {
-            $this->handleStatistics($kafka, $statistics, $length, $callbacks['setStatsCb'] ?? null);
+        $conf->setStatsCb(static function (mixed $kafka, string $statistics, int $length) use ($producer, $callbacks): void {
+            $producer->get()?->handleStatistics($kafka, $statistics, $length, $callbacks['setStatsCb'] ?? null);
         });
 
         if (isset($callbacks['setErrorCb']) || $this->dispatcher->hasListeners(KafkaErrorOccurred::class)) {
-            $conf->setErrorCb(function (mixed $kafka, int $error, string $reason) use ($callbacks): void {
-                $this->handleError($kafka, $error, $reason, $callbacks['setErrorCb'] ?? null);
+            $conf->setErrorCb(static function (mixed $kafka, int $error, string $reason) use ($producer, $callbacks): void {
+                $producer->get()?->handleError($kafka, $error, $reason, $callbacks['setErrorCb'] ?? null);
             });
         }
 
@@ -207,15 +221,21 @@ class Producer implements ProducerContract
     {
         $id = $message->getHeaders()[$this->messageIdKey] ?? null;
 
-        $topic->producev(
-            partition: $message->getPartition(),
-            msgflags: RD_KAFKA_MSG_F_BLOCK,
-            payload: $message->getBody(),
-            key: $message->getKey(),
-            headers: $message->getHeaders(),
-            // The position of the message, followed by its id when it has one, tells its delivery report which message it is about.
-            msg_opaque: $id === null ? (string) $this->producedMessages : "{$this->producedMessages}:{$id}",
-        );
+        try {
+            $topic->producev(
+                partition: $message->getPartition(),
+                msgflags: RD_KAFKA_MSG_F_BLOCK,
+                payload: $message->getBody(),
+                key: $message->getKey(),
+                headers: $message->getHeaders(),
+                // The position of the message, followed by its id when it has one, tells its delivery report which message it is about.
+                msg_opaque: $id === null ? (string) $this->producedMessages : "{$this->producedMessages}:{$id}",
+            );
+        } catch (RdKafkaException $exception) {
+            $this->hasFatalError = $this->hasFatalError || $exception->getCode() === RD_KAFKA_RESP_ERR__FATAL;
+
+            throw $exception;
+        }
 
         $this->producedMessages++;
 

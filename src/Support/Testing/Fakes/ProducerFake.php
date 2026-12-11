@@ -42,6 +42,11 @@ class ProducerFake implements Producer
 
     public function flush(): void {}
 
+    public function hasFatalError(): bool
+    {
+        return false;
+    }
+
     public function beginTransaction(int $timeoutInMilliseconds = 1000): void {}
 
     public function abortTransaction(int $timeoutInMilliseconds = 1000): void {}
