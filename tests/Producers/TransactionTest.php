@@ -12,12 +12,22 @@ use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use LogicException;
 use Mockery as m;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RdKafka\KafkaErrorException;
 use RuntimeException;
 
 final class TransactionTest extends LaravelKafkaTestCase
 {
+    public static function fatalErrorSteps(): array
+    {
+        return [
+            'beginning the transaction' => ['begin'],
+            'running the callback' => ['callback'],
+            'committing the transaction' => ['commit'],
+        ];
+    }
+
     #[Test]
     public function it_commits_the_transaction_and_returns_the_result_of_the_callback(): void
     {
@@ -148,6 +158,42 @@ final class TransactionTest extends LaravelKafkaTestCase
         $this->expectException(TransactionFatalErrorException::class);
 
         Kafka::connection()->transaction(fn () => null);
+    }
+
+    #[Test]
+    #[DataProvider('fatalErrorSteps')]
+    public function it_replaces_the_producer_after_a_fatal_error(string $failingStep): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        $fatal = fn () => throw TransactionFatalErrorException::new(new KafkaErrorException('Fenced', 1, 'fenced', true, false, false));
+
+        $deadProducer = m::mock(Producer::class);
+        $deadProducer->shouldReceive('flush')->byDefault();
+        $deadProducer->shouldReceive('beginTransaction')->andReturnUsing($failingStep === 'begin' ? $fatal : fn () => null);
+        $deadProducer->shouldReceive('commitTransaction')->andReturnUsing($fatal);
+        $deadProducer->shouldNotReceive('abortTransaction');
+
+        $newProducer = m::mock(Producer::class);
+        $newProducer->shouldReceive('flush')->byDefault();
+        $newProducer->shouldReceive('beginTransaction')->once();
+        $newProducer->shouldReceive('commitTransaction')->once();
+
+        $producers = [$deadProducer, $newProducer];
+        $this->app->bind(Producer::class, function () use (&$producers) {
+            return array_shift($producers);
+        });
+
+        $connection = Kafka::connection();
+
+        try {
+            $connection->transaction(fn () => $failingStep === 'callback' ? $fatal() : null);
+            $this->fail('The fatal error was not thrown.');
+        } catch (TransactionFatalErrorException) {
+        }
+
+        $this->assertSame('done', $connection->transaction(fn () => 'done'));
+        $this->assertSame($newProducer, $connection->producer());
     }
 
     #[Test]
