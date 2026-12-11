@@ -13,7 +13,7 @@ final class KafkaAvroSchemaTest extends LaravelKafkaTestCase
     #[Test]
     public function getters(): void
     {
-        $definition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $definition = $this->createStub(AvroSchema::class);
 
         $schemaName = 'testSchema';
         $version = 9;
@@ -28,7 +28,7 @@ final class KafkaAvroSchemaTest extends LaravelKafkaTestCase
     #[Test]
     public function setters(): void
     {
-        $definition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $definition = $this->createStub(AvroSchema::class);
 
         $schemaName = 'testSchema';
 

@@ -16,9 +16,9 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function add_body_schema_mapping_for_topic(): void
     {
-        $flixRegistry = $this->createMock(Registry::class);
+        $flixRegistry = $this->createStub(Registry::class);
 
-        $schema = $this->createMock(KafkaAvroSchemaRegistry::class);
+        $schema = $this->createStub(KafkaAvroSchemaRegistry::class);
 
         $registry = new AvroSchemaRegistry($flixRegistry);
 
@@ -36,9 +36,9 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function add_key_schema_mapping_for_topic(): void
     {
-        $flixRegistry = $this->createMock(Registry::class);
+        $flixRegistry = $this->createStub(Registry::class);
 
-        $schema = $this->createMock(KafkaAvroSchemaRegistry::class);
+        $schema = $this->createStub(KafkaAvroSchemaRegistry::class);
 
         $registry = new AvroSchemaRegistry($flixRegistry);
 
@@ -56,8 +56,8 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function has_body_schema_mapping_for_topic(): void
     {
-        $flixRegistry = $this->createMock(Registry::class);
-        $schema = $this->createMock(KafkaAvroSchemaRegistry::class);
+        $flixRegistry = $this->createStub(Registry::class);
+        $schema = $this->createStub(KafkaAvroSchemaRegistry::class);
 
         $registry = new AvroSchemaRegistry($flixRegistry);
         $registry->addBodySchemaMappingForTopic('test', $schema);
@@ -69,8 +69,8 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function has_key_schema_mapping_for_topic(): void
     {
-        $flixRegistry = $this->createMock(Registry::class);
-        $schema = $this->createMock(KafkaAvroSchemaRegistry::class);
+        $flixRegistry = $this->createStub(Registry::class);
+        $schema = $this->createStub(KafkaAvroSchemaRegistry::class);
 
         $registry = new AvroSchemaRegistry($flixRegistry);
         $registry->addKeySchemaMappingForTopic('test', $schema);
@@ -91,7 +91,7 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
             )
         );
 
-        $flixRegistry = $this->createMock(Registry::class);
+        $flixRegistry = $this->createStub(Registry::class);
 
         $registry = new AvroSchemaRegistry($flixRegistry);
 
@@ -101,9 +101,9 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function get_body_schema_for_topic_with_mapping_with_definition(): void
     {
-        $definition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $definition = $this->createStub(AvroSchema::class);
 
-        $flixRegistry = $this->createMock(Registry::class);
+        $flixRegistry = $this->createStub(Registry::class);
 
         $schema = $this->createMock(KafkaAvroSchemaRegistry::class);
         $schema->expects($this->once())->method('getDefinition')->willReturn($definition);
@@ -118,9 +118,9 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function get_key_schema_for_topic_with_mapping_with_definition(): void
     {
-        $definition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $definition = $this->createStub(AvroSchema::class);
 
-        $flixRegistry = $this->createMock(Registry::class);
+        $flixRegistry = $this->createStub(Registry::class);
 
         $schema = $this->createMock(KafkaAvroSchemaRegistry::class);
         $schema->expects($this->once())->method('getDefinition')->willReturn($definition);
@@ -135,7 +135,7 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function get_body_schema_for_topic_with_mapping_without_definition_latest(): void
     {
-        $definition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $definition = $this->createStub(AvroSchema::class);
 
         $flixRegistry = $this->createMock(Registry::class);
         $flixRegistry->expects($this->once())->method('latestVersion')->with('test-schema')->willReturn($definition);
@@ -156,7 +156,7 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function get_body_schema_for_topic_with_mapping_without_definition_version(): void
     {
-        $definition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $definition = $this->createStub(AvroSchema::class);
 
         $flixRegistry = $this->createMock(Registry::class);
         $flixRegistry->expects($this->once())->method('schemaForSubjectAndVersion')->with('test-schema', 1)->willReturn($definition);
@@ -177,7 +177,7 @@ final class AvroSchemaRegistryTest extends LaravelKafkaTestCase
     #[Test]
     public function get_topic_schema_mapping(): void
     {
-        $flixRegistry = $this->createMock(Registry::class);
+        $flixRegistry = $this->createStub(Registry::class);
 
         $registry = new AvroSchemaRegistry($flixRegistry);
 
