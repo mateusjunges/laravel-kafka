@@ -77,7 +77,7 @@ Search for: `Kafka::consumer(`, `withConsumerGroupId(`, `withMaxMessages(`, `wit
 | `->withCommitBatchSize()`, `->withMaxCommitRetries()` | Remove them. Offsets are committed in the background, tune it with the `auto.commit.interval.ms` option. |
 | `->stopOnFailure()` | Remove it, it is the default. |
 | `->stopOnFailure(fn (Throwable $e) => ...)` | `->skipFailedMessages(fn (Throwable $e) => ! (...))`, negating the condition, as the closure now tells which failed messages are skipped. |
-| No dead letter queue, relying on failed messages being skipped | `->skipFailedMessages()`, if the user wants to keep the v2 behavior. |
+| No dead letter queue, relying on failed messages being skipped | `->skipFailedMessages()`, or `shouldSkipFailedMessage()` returning `true` in a consumer class, if the user wants to keep the v2 behavior. |
 | `->withPartitionAssignmentCallback(fn ($partitions) => ...)` | `->onPartitionsAssigned(fn ($partitions) => ...)` |
 | `->assignPartitionsWithOffsets(fn ($partitions) => ...)` | `->resolveOffsetsUsing(fn ($partitions) => ...)` |
 | `Builder::create('broker', $topics, $group)` | `Kafka::consumer($topics, $group)`, or `Builder::create(Kafka::connection()->getConfig(), $topics, $group)`. |
@@ -88,7 +88,7 @@ Behavior changes:
 - Offsets are stored after processing and committed in the background every `auto.commit.interval.ms`, and when the consumer stops.
 - The consumer is closed whenever `consume()` returns, so `getAssignedPartitions()` returns an empty array afterwards.
 - A message that can't be sent to the dead letter queue stops the consumer without committing its offset.
-- A message whose handler publishes a message that can't be delivered fails with `Junges\Kafka\Exceptions\CouldNotPublishMessage`, so it is retried, sent to the dead letter queue, skipped or stops the consumer, instead of being committed. If the user relied on those messages being committed anyway, add `->skipFailedMessages(fn (Throwable $e) => $e instanceof CouldNotPublishMessage)`. Ask the user.
+- A message whose handler publishes a message that can't be delivered fails with `Junges\Kafka\Exceptions\CouldNotPublishMessage`, so it is retried, sent to the dead letter queue, skipped or stops the consumer, instead of being committed. If the user relied on those messages being committed anyway, add `->skipFailedMessages(fn (Throwable $e) => $e instanceof CouldNotPublishMessage)`, or return the same condition from `shouldSkipFailedMessage()` in a consumer class. Ask the user.
 
 Unchanged: `subscribe()`, `withBrokers()`, `withHandler()`, `usingDeserializer()`, `usingCommitterFactory()`, `withDlq()`, `withMiddleware()`, `withAutoCommit()`, `withManualCommit()`, `withRebalanceStrategy()`, `withOption()`, `withOptions()`, `assignPartitions()`, `beforeConsuming()`, `afterConsuming()`, `onStopConsuming()` and `build()`. The configuration callbacks stay on the consumer builder under their new names, see the callbacks section.
 
@@ -145,7 +145,7 @@ class OrdersConsumer extends KafkaConsumer
 }
 ```
 
-Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The `--max-messages`, `--max-time` and `--stop-when-empty` options are available. Other methods of consumer classes: `connection()`, `tries()` (total attempts including the first, like a job's `$tries`, default 1), `backoff()` (seconds, like a job's backoff), `skipFailedMessages()`, `middleware()`, `failed()`, and `configure(Builder $builder)` for anything else. Consumer classes are resolved from the container, so their constructor can receive dependencies.
+Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The `--max-messages`, `--max-time` and `--stop-when-empty` options are available. Other methods of consumer classes: `connection()`, `tries()` (total attempts including the first, like a job's `$tries`, default 1), `backoff()` (seconds, like a job's backoff), `shouldSkipFailedMessage(Throwable $exception)`, `middleware()`, `failed()`, and `configure(Builder $builder)` for anything else. Consumer classes are resolved from the container, so their constructor can receive dependencies.
 
 ## Configuration callbacks
 
