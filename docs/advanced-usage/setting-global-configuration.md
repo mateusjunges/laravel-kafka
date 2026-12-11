@@ -20,7 +20,7 @@ public function boot(): void
         $builder
             ->withOption('statistics.interval.ms', 10000)
             ->beforeConsuming(function (Consumer $consumer) {
-                // Runs before each message is consumed, by every consumer
+                // Runs before each iteration of the consume loop, in every consumer
             });
     });
 }

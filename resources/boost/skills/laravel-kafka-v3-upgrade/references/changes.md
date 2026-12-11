@@ -56,7 +56,7 @@ Search for: `Kafka::publish(`, `Kafka::asyncPublish(`, `Kafka::publishAsync(`, `
 | `->usingSerializer($serializer)` | `->withSerializer($serializer)` |
 | `->withBodyKey('id', 1)->withBodyKey('status', 'paid')` | `->withBody(['id' => 1, 'status' => 'paid'])`. `withBodyKey()` was removed from the pending message and from `Junges\Kafka\Message\Message`, and `forgetBodyKey()` from `Message`. When the calls add keys to the body of a message given to `withMessage()`, build that message with the complete body instead. |
 | `->withConfigOption()`, `->withConfigOptions()`, `->withTransactionalId()` | The `producer.options` key of the connection. They then apply to every message published through it, so use a dedicated connection, with the same brokers, when only some messages need them. |
-| `->withDebugEnabled()`, `->withDebugDisabled()` | The `debug` option of the connection. |
+| `->withDebugEnabled()`, `->withDebugDisabled()` | The librdkafka `debug` option, such as `'debug' => 'all'`, in the `producer.options` key of the connection, or in `options` to debug consumers too. |
 | `->withSasl(...)` on the producer | The `sasl` key of the connection. |
 | `->withFlushRetries()`, `->withFlushTimeout()` | The `producer.flush_retries` and `producer.flush_timeout_ms` keys of the connection. |
 | `->withFlushCallback(fn (array $messages) => ...)` | Listen to the `Junges\Kafka\Events\MessageDeliveryFailed` event, or register `Kafka::connection()->onDeliveryReport(...)`. |

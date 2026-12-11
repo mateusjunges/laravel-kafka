@@ -15,38 +15,39 @@ You just need to tell kafka which messages the consumer should receive and then 
 run all the specified messages through the consumer and stop after the last message, so you can perform whatever
 assertions you want to.
 
-For example, let's say you want to test that a simple blog post was published after consuming a `post-published` message:
+For example, let's say you want to test that a blog post is marked as published after consuming a `post-published` message:
 
 ```php
-public function test_post_is_marked_as_published()
+use App\Models\Post;
+use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\Facades\Kafka;
+use Junges\Kafka\Message\ConsumedMessage;
+
+public function test_post_is_marked_as_published(): void
 {
-    // First, you use the fake method:
-    \Junges\Kafka\Facades\Kafka::fake();
-    
-    // Then, tells Kafka what messages the consumer should receive:
-    \Junges\Kafka\Facades\Kafka::shouldReceiveMessages([
-        new \Junges\Kafka\Message\ConsumedMessage(
-            topicName: 'mark-post-as-published-topic',
-            body: ['post_id' => 1],
+    $post = Post::factory()->create(['published_at' => null]);
+
+    // First, fake Kafka:
+    Kafka::fake();
+
+    // Then, tell Kafka which messages the consumer should receive:
+    Kafka::shouldReceiveMessages([
+        new ConsumedMessage(
+            topicName: 'post-published',
+            body: ['post_id' => $post->id],
         ),
     ]);
-    
-    // Now, instantiate your consumer and start consuming messages. It will consume only the messages
-    // specified in `shouldReceiveMessages` method:
-    $consumer = \Junges\Kafka\Facades\Kafka::consumer(['mark-post-as-published-topic'])
-        ->withHandler(function (\Junges\Kafka\Contracts\ConsumerMessage $message) use (&$posts) {
-            $post = Post::find($message->getBody()['post_id']);
-    
-            $post->update(['published_at' => now()->format("Y-m-d H:i:s")]);
-    
-            return 0;
 
-        })->build();
-        
-    $consumer->consume();
+    // Now, build your consumer and start consuming. It only receives the messages given to
+    // shouldReceiveMessages, and stops after the last one:
+    Kafka::consumer(['post-published'])
+        ->withHandler(function (ConsumerMessage $message) {
+            Post::findOrFail($message->getBody()['post_id'])->update(['published_at' => now()]);
+        })
+        ->build()
+        ->consume();
 
-    // Now, you can test if the post published_at field is not empty, or anything else you want to test:
-    
+    // Finally, assert whatever you need:
     $this->assertNotNull($post->refresh()->published_at);
 }
 ```

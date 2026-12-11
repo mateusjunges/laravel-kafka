@@ -52,7 +52,7 @@ php artisan vendor:publish --tag=laravel-kafka-config --force
 | `flush_timeout_in_ms` | `connections.default.producer.flush_timeout_ms` |
 | `flush_retries` | `connections.default.producer.flush_retries` |
 | `flush_retry_sleep_in_ms` | `connections.default.producer.flush_retry_sleep_ms` |
-| `debug` | `connections.default.options.debug`, set to `all` to enable it |
+| `debug` | Removed, along with `KAFKA_DEBUG`. Set the librdkafka `debug` option in `connections.default.options` instead, such as `'debug' => 'all'`. To keep `KAFKA_DEBUG` working, use `'options' => env('KAFKA_DEBUG', false) ? ['debug' => 'all'] : []`. |
 | `partition`, `sleep_on_error` | Removed, they were not used. |
 | `cache_driver` | `cache_store`, which defaults to the default cache store of your application. |
 
@@ -98,7 +98,7 @@ The following methods were removed:
 | `usingSerializer()` | `withSerializer()` |
 | `withBodyKey()` on the producer builder and on `Junges\Kafka\Message\Message`, and `forgetBodyKey()` on `Message` | `withBody()`, with every key of the body: `->withBodyKey('id', 1)->withBodyKey('status', 'paid')` becomes `->withBody(['id' => 1, 'status' => 'paid'])`. |
 | `withConfigOption()`, `withConfigOptions()`, `withTransactionalId()` | The `producer.options` key of the connection. |
-| `withDebugEnabled()`, `withDebugDisabled()` | The `debug` option of the connection. |
+| `withDebugEnabled()`, `withDebugDisabled()` | The librdkafka `debug` option, in the `producer.options` key of the connection, such as `'debug' => 'all'`. Use the `options` key to debug consumers too. |
 | `withSasl()` on the producer | The `sasl` key of the connection. |
 | `withFlushRetries()`, `withFlushTimeout()` | The `producer.flush_retries` and `producer.flush_timeout_ms` keys of the connection. |
 | `withFlushCallback()` on the producer builder | Removed, as it reported every flushed message, including the ones that failed. Listen to the `MessageDeliveryFailed` event, or register a delivery report callback with `Kafka::connection()->onDeliveryReport()`. |
