@@ -14,7 +14,7 @@ The file now defines named connections. Move each value the application customiz
 | `consumer_group_id` (`group`) | `connections.default.consumer.group_id` |
 | `consumer_timeout_ms` (`2000`) | `connections.default.consumer.timeout_ms` |
 | `offset_reset` (`latest`) | `connections.default.consumer.options` with the `auto.offset.reset` option |
-| `auto_commit` (`true`) | `connections.default.consumer.auto_commit`. When `false`, consumers commit manually, like `withManualCommit()`: the handler must call `$consumer->commit($message)`. |
+| `auto_commit` (`true`) | `connections.default.consumer.auto_commit`. When `false`, consumers commit manually, like `withAutoCommit(false)`: the handler must call `$consumer->commit($message)`. |
 | `compression` (`snappy`) | `connections.default.producer.options` with the `compression.codec` option |
 | `flush_timeout_in_ms` (`1000`), `flush_retries` (`10`), `flush_retry_sleep_in_ms` (`100`) | `connections.default.producer.flush_timeout_ms`, `.flush_retries`, `.flush_retry_sleep_ms` |
 | `debug` (`false`) | `connections.default.options` with the `debug` option set to `all`. To keep `KAFKA_DEBUG` working: `'options' => env('KAFKA_DEBUG', false) ? ['debug' => 'all'] : []`. |
@@ -34,7 +34,7 @@ Behavior changes:
 
 ## Publishing
 
-Search for: `Kafka::publish(`, `Kafka::asyncPublish(`, `Kafka::publishAsync(`, `Kafka::fresh(`, `withKafkaKey(`, `withBodyKey(`, `forgetBodyKey(`, `withConfigOption`, `withTransactionalId(`, `withDebugEnabled(`, `withDebugDisabled(`, `withFlushRetries(`, `withFlushTimeout(`, `withFlushCallback(`, `transactional(`, `->build()` on producers, `Junges\Kafka\Producers\Builder`, `MessageProducer`.
+Search for: `Kafka::publish(`, `Kafka::asyncPublish(`, `Kafka::publishAsync(`, `Kafka::fresh(`, `withKafkaKey(`, `usingSerializer(`, `withBodyKey(`, `forgetBodyKey(`, `withConfigOption`, `withTransactionalId(`, `withDebugEnabled(`, `withDebugDisabled(`, `withFlushRetries(`, `withFlushTimeout(`, `withFlushCallback(`, `transactional(`, `->build()` on producers, `Junges\Kafka\Producers\Builder`, `MessageProducer`.
 
 | v2 | v3 |
 | --- | --- |
@@ -44,6 +44,7 @@ Search for: `Kafka::publish(`, `Kafka::asyncPublish(`, `Kafka::publishAsync(`, `
 | Publishing to another cluster, `Kafka::publish('other-broker:9092')` | Define a connection and use `Kafka::connection('name')->publish('topic')`. |
 | `Kafka::fresh()->publish(...)` | `Kafka::publish(...)`. Every connection shares one producer. |
 | `->withKafkaKey($key)` | `->withKey($key)` |
+| `->usingSerializer($serializer)` | `->withSerializer($serializer)` |
 | `->withBodyKey('id', 1)->withBodyKey('status', 'paid')` | `->withBody(['id' => 1, 'status' => 'paid'])`. `withBodyKey()` was removed from the pending message and from `Junges\Kafka\Message\Message`, and `forgetBodyKey()` from `Message`. When the calls add keys to the body of a message given to `withMessage()`, build that message with the complete body instead. |
 | `->withConfigOption()`, `->withConfigOptions()`, `->withTransactionalId()` | The `producer.options` key of the connection. They then apply to every message published through it, so use a dedicated connection, with the same brokers, when only some messages need them. |
 | `->withDebugEnabled()`, `->withDebugDisabled()` | The `debug` option of the connection. |
@@ -63,12 +64,15 @@ Behavior changes:
 
 ## Consumers
 
-Search for: `Kafka::consumer(`, `withConsumerGroupId(`, `withMaxMessages(`, `withMaxTime(`, `stopAfterLastMessage(`, `withSecurityProtocol(`, `withSasl(`, `withCommitBatchSize(`, `withMaxCommitRetries(`, `stopOnFailure(`, `withPartitionAssignmentCallback(`, `assignPartitionsWithOffsets(`, `Builder::create(`.
+Search for: `Kafka::consumer(`, `withConsumerGroupId(`, `usingDeserializer(`, `usingCommitterFactory(`, `withManualCommit(`, `withMaxMessages(`, `withMaxTime(`, `stopAfterLastMessage(`, `withSecurityProtocol(`, `withSasl(`, `withCommitBatchSize(`, `withMaxCommitRetries(`, `stopOnFailure(`, `withPartitionAssignmentCallback(`, `assignPartitionsWithOffsets(`, `Builder::create(`.
 
 | v2 | v3 |
 | --- | --- |
 | `Kafka::consumer($topics, $group, $brokers)` | `Kafka::consumer($topics, $group)`. Use `Kafka::connection('name')->consumer(...)` for another cluster. `withBrokers()` also works, but the consumer keeps the SASL and security protocol of its connection, so prefer a connection when the cluster needs other credentials. |
 | `->withConsumerGroupId('orders')` | `->withGroupId('orders')` |
+| `->usingDeserializer($deserializer)` | `->withDeserializer($deserializer)` |
+| `->usingCommitterFactory($factory)` | `->withCommitterFactory($factory)` |
+| `->withManualCommit()` | `->withAutoCommit(false)` |
 | `->withMaxMessages(100)` | `->stopAfterMessages(100)` |
 | `->withMaxTime(3600)` | `->stopAfterSeconds(3600)` |
 | `->stopAfterLastMessage()` | `->stopWhenEmpty()` |
@@ -90,7 +94,7 @@ Behavior changes:
 - A message that can't be sent to the dead letter queue stops the consumer without committing its offset.
 - A message whose handler publishes a message that can't be delivered fails with `Junges\Kafka\Exceptions\CouldNotPublishMessage`, so it is retried, sent to the dead letter queue, skipped or stops the consumer, instead of being committed. If the user relied on those messages being committed anyway, add `->skipFailedMessages(fn (Throwable $e) => $e instanceof CouldNotPublishMessage)`, or return the same condition from `shouldSkipFailedMessage()` in a consumer class. Ask the user.
 
-Unchanged: `subscribe()`, `withBrokers()`, `withHandler()`, `usingDeserializer()`, `usingCommitterFactory()`, `withDlq()`, `withMiddleware()`, `withAutoCommit()`, `withManualCommit()`, `withRebalanceStrategy()`, `withOption()`, `withOptions()`, `assignPartitions()`, `beforeConsuming()`, `afterConsuming()`, `onStopConsuming()` and `build()`. The configuration callbacks stay on the consumer builder under their new names, see the callbacks section.
+Unchanged: `subscribe()`, `withBrokers()`, `withHandler()`, `withDlq()`, `withMiddleware()` (which now also accepts a list), `withAutoCommit()`, `withRebalanceStrategy()`, `withOption()`, `withOptions()`, `assignPartitions()`, `beforeConsuming()`, `afterConsuming()`, `onStopConsuming()` and `build()`. The configuration callbacks stay on the consumer builder under their new names, see the callbacks section.
 
 New features the user may want: `retryFailedMessages($times, backoffInMs: 1000)` or an array of backoffs, `onMessageFailed(fn ($message, $exception) => ...)`, `getAttempts()` on messages, and `Kafka::consumerMiddleware([...])` for global middlewares.
 

@@ -60,7 +60,7 @@ To run code when partitions are taken away from your consumer, use the `onPartit
 use Junges\Kafka\Contracts\Consumer;
 
 $consumer = \Junges\Kafka\Facades\Kafka::consumer(['my-topic'], 'my-group')
-    ->withManualCommit()
+    ->withAutoCommit(false)
     ->onPartitionsRevoked(function (array $partitions, Consumer $consumer) {
         $consumer->commit();
     })

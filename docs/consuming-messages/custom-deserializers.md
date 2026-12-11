@@ -10,10 +10,10 @@ This interface requires a `deserialize` method, which receives the consumed mess
 <x-sponsors.request-sponsor/>
 ```
 
-To set the deserializer you want to use, use the `usingDeserializer` method:
+To set the deserializer you want to use, use the `withDeserializer` method:
 
 ```php
-$consumer = \Junges\Kafka\Facades\Kafka::consumer()->usingDeserializer(new MyCustomDeserializer());
+$consumer = \Junges\Kafka\Facades\Kafka::consumer()->withDeserializer(new MyCustomDeserializer());
 ```
 
 ```+parse
@@ -62,5 +62,5 @@ $registry->addKeySchemaMappingForTopic(
 // By default, both the key and the body are decoded.
 $deserializer = new \Junges\Kafka\Message\Deserializers\AvroDeserializer($registry, $recordSerializer /*, AvroDecoderInterface::DECODE_BODY */);
 
-$consumer = \Junges\Kafka\Facades\Kafka::consumer()->usingDeserializer($deserializer);
+$consumer = \Junges\Kafka\Facades\Kafka::consumer()->withDeserializer($deserializer);
 ```

@@ -71,7 +71,7 @@ class PendingMessage
     }
 
     /** Serialize this message using the given serializer instead of the default one. */
-    public function usingSerializer(MessageSerializer $serializer): self
+    public function withSerializer(MessageSerializer $serializer): self
     {
         $this->serializer = $serializer;
 

@@ -14,10 +14,10 @@ This package provides two serializers and deserializers out of the box:
 - `JsonSerializer` and `JsonDeserializer`, used by default.
 - `AvroSerializer` and `AvroDeserializer`, which use a schema registry.
 
-To create a custom serializer, create a class that implements the `\Junges\Kafka\Contracts\MessageSerializer` contract, which requires a `serialize` method. Then tell the producer to use it with the `usingSerializer` method:
+To create a custom serializer, create a class that implements the `\Junges\Kafka\Contracts\MessageSerializer` contract, which requires a `serialize` method. Then tell the producer to use it with the `withSerializer` method:
 
 ```php
-\Junges\Kafka\Facades\Kafka::publish('topic')->usingSerializer(new MyCustomSerializer());
+\Junges\Kafka\Facades\Kafka::publish('topic')->withSerializer(new MyCustomSerializer());
 ```
 
 To change the serializer used by default, for every connection or for a single one, see [replacing the default serializer](../advanced-usage/replacing-default-serializer.md).
@@ -61,5 +61,5 @@ $registry->addKeySchemaMappingForTopic(
 
 $serializer = new AvroSerializer($registry, $recordSerializer /*, AvroEncoderInterface::ENCODE_BODY */);
 
-\Junges\Kafka\Facades\Kafka::publish('test-topic')->usingSerializer($serializer);
+\Junges\Kafka\Facades\Kafka::publish('test-topic')->withSerializer($serializer);
 ```

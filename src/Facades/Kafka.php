@@ -12,7 +12,7 @@ use Junges\Kafka\Support\Testing\Fakes\KafkaFake;
  * @method static \Junges\Kafka\Producers\PendingMessage publishSync(string|null $topic = null)
  * @method static \Junges\Kafka\Consumers\Builder consumer(array $topics = [], string|null $groupId = null)
  * @method static \Junges\Kafka\Consumers\Builder consumerFor(\Junges\Kafka\KafkaConsumer|string $consumer)
- * @method static void consumerMiddleware(array|\Junges\Kafka\Contracts\Middleware|\Closure|string $middleware)
+ * @method static void consumerMiddleware(array|\Junges\Kafka\Contracts\Middleware|callable|string $middleware)
  * @method static void configureConsumersUsing(callable $callback)
  * @method static mixed transaction(\Closure $callback, int $attempts = 3)
  * @method static \Junges\Kafka\Consumers\PartitionLag[] lag(string $groupId, array $topics, int $timeoutInMs = 10000)

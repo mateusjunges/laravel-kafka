@@ -69,7 +69,7 @@ final class ConsumerBuilderTest extends LaravelKafkaTestCase
     {
         $consumer = Builder::create(new ConnectionConfig('default', 'broker'));
 
-        $consumer->usingDeserializer(new JsonDeserializer);
+        $consumer->withDeserializer(new JsonDeserializer);
 
         $deserializer = $this->getPropertyWithReflection('deserializer', $consumer);
 
@@ -605,7 +605,7 @@ final class ConsumerBuilderTest extends LaravelKafkaTestCase
             }
         };
         $consumer = Builder::create(new ConnectionConfig('default', 'broker'))
-            ->usingCommitterFactory($adhocCommitterFactory)
+            ->withCommitterFactory($adhocCommitterFactory)
             ->build();
 
         $committerFactory = $this->getPropertyWithReflection('committerFactory', $consumer);

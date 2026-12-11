@@ -114,9 +114,7 @@ abstract class KafkaConsumer
             ->retryFailedMessages($this->failedMessageRetries(), $this->backoffInMilliseconds())
             ->skipFailedMessages($this->shouldSkipFailedMessage(...));
 
-        foreach ($this->middleware() as $middleware) {
-            $builder->withMiddleware($middleware);
-        }
+        $builder->withMiddleware($this->middleware());
 
         $dlq = $this->dlq();
 

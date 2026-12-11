@@ -126,7 +126,7 @@ public function configure(Builder $builder): void
 {
     $builder
         ->withOption('max.poll.interval.ms', 600000)
-        ->usingDeserializer(app(AvroDeserializer::class));
+        ->withDeserializer(app(AvroDeserializer::class));
 }
 ```
 

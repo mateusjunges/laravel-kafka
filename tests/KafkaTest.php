@@ -349,7 +349,7 @@ final class KafkaTest extends LaravelKafkaTestCase
             ->getMock();
 
         Kafka::publishSync('test-topic')
-            ->usingSerializer($serializer)
+            ->withSerializer($serializer)
             ->withBody(['test' => ['test']])
             ->send();
     }

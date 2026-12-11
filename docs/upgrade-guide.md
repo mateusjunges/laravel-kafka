@@ -8,7 +8,7 @@ weight: 6
 Version 3.0 has many breaking changes. The ones most likely to affect your application are:
 
 - **Connections**: the configuration file now defines named connections. Publish the new configuration file and move your settings into it, see [connections](#connections).
-- **Publishing**: `Kafka::publish()` receives the topic instead of the broker, is asynchronous, `withKafkaKey()` was renamed to `withKey()`, and `withBodyKey()` was removed in favor of `withBody()`. See [publishing messages](#publishing-messages).
+- **Publishing**: `Kafka::publish()` receives the topic instead of the broker, is asynchronous, `withKafkaKey()` and `usingSerializer()` were renamed to `withKey()` and `withSerializer()`, and `withBodyKey()` was removed in favor of `withBody()`. See [publishing messages](#publishing-messages).
 - **Failed messages**: without a dead letter queue, a failed message now stops the consumer instead of being skipped. Call `skipFailedMessages()` to keep the v2 behavior, see [failed messages](#failed-messages).
 - **The `kafka:consume` command** now runs consumer classes, see [the kafka:consume command](#the-kafkaconsume-command).
 - **Handlers**: the `Junges\Kafka\Contracts\MessageConsumer` argument of handlers was renamed to `Junges\Kafka\Contracts\Consumer`, see [consumer contracts and handlers](#consumer-contracts-and-handlers).
@@ -82,6 +82,7 @@ The following methods were removed:
 | `Kafka::asyncPublish()`, `Kafka::publishAsync()` | `Kafka::publish()` |
 | `Kafka::fresh()` | Not needed anymore. |
 | `withKafkaKey()` | `withKey()` |
+| `usingSerializer()` | `withSerializer()` |
 | `withBodyKey()` on the producer builder and on `Junges\Kafka\Message\Message`, and `forgetBodyKey()` on `Message` | `withBody()`, with every key of the body: `->withBodyKey('id', 1)->withBodyKey('status', 'paid')` becomes `->withBody(['id' => 1, 'status' => 'paid'])`. |
 | `withConfigOption()`, `withConfigOptions()`, `withTransactionalId()` | The `producer.options` key of the connection. |
 | `withDebugEnabled()`, `withDebugDisabled()` | The `debug` option of the connection. |
@@ -176,6 +177,8 @@ The consumer builder methods that stop the consumer were renamed, to read as a f
 ### Consumer builder
 
 The `withConsumerGroupId()` method of the consumer builder was renamed to `withGroupId()`, and it no longer accepts `null`. The group of the connection is used when it is not called.
+
+The `usingDeserializer()` and `usingCommitterFactory()` methods were renamed to `withDeserializer()` and `withCommitterFactory()`, like the other methods that set a value on the builder. The `withManualCommit()` method was removed, use `withAutoCommit(false)` instead. `withMiddleware()` now also accepts a list of middlewares, like `Kafka::consumerMiddleware()`.
 
 The `$mechanisms` parameter of `withSasl()` was renamed to `$mechanism`, as it receives a single mechanism, which affects calls using named arguments. `withSasl()` now also accepts the new `Junges\Kafka\Config\SaslMechanism` and `Junges\Kafka\Config\SecurityProtocol` enums, and when no security protocol is given, it keeps the encryption of the connection: `SASL_SSL` is used when the connection uses `SSL` or `SASL_SSL`, and `SASL_PLAINTEXT` otherwise. Previously, `SASL_PLAINTEXT` was always used.
 

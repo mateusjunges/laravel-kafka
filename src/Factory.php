@@ -76,9 +76,10 @@ class Factory implements Manager
     }
 
     /** {@inheritDoc} */
-    public function consumerMiddleware(array|Middleware|Closure|string $middleware): void
+    public function consumerMiddleware(array|Middleware|callable|string $middleware): void
     {
-        array_push($this->consumerMiddleware, ...(is_array($middleware) ? $middleware : [$middleware]));
+        // An array callable, like [$object, 'method'], is a single middleware.
+        array_push($this->consumerMiddleware, ...(is_array($middleware) && ! is_callable($middleware) ? $middleware : [$middleware]));
     }
 
     /**

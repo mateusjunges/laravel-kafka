@@ -26,6 +26,29 @@ final class ConsumerMiddlewareTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function consumers_accept_one_middleware_or_a_list_like_the_global_ones(): void
+    {
+        $closure = fn (ConsumerMessage $message, callable $next) => $next($message);
+        $arrayCallable = [new FakeMiddleware(config()), '__invoke'];
+
+        $builder = Kafka::consumer(['orders'])
+            ->withMiddleware([$closure, FakeMiddleware::class])
+            ->withMiddleware($arrayCallable);
+
+        $this->assertSame([$closure, FakeMiddleware::class, $arrayCallable], $this->getPropertyWithReflection('middlewares', $builder));
+    }
+
+    #[Test]
+    public function an_array_callable_is_a_single_global_middleware(): void
+    {
+        $arrayCallable = [new FakeMiddleware(config()), '__invoke'];
+
+        Kafka::consumerMiddleware($arrayCallable);
+
+        $this->assertSame([$arrayCallable], $this->getPropertyWithReflection('middlewares', Kafka::consumer()));
+    }
+
+    #[Test]
     public function it_applies_middlewares_registered_after_the_connection_is_resolved(): void
     {
         Kafka::connection();

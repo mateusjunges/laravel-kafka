@@ -34,9 +34,9 @@ interface Manager
     /**
      * Register middlewares every consumer goes through, before the middlewares of each consumer.
      *
-     * @param  list<Middleware|callable|class-string<Middleware>>|Middleware|Closure|class-string<Middleware>  $middleware
+     * @param  list<Middleware|callable|class-string<Middleware>>|Middleware|callable|class-string<Middleware>  $middleware
      */
-    public function consumerMiddleware(array|Middleware|Closure|string $middleware): void;
+    public function consumerMiddleware(array|Middleware|callable|string $middleware): void;
 
     /**
      * Register a callback that configures every consumer, receiving its builder when it is created, before the
