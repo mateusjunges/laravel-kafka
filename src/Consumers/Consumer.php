@@ -150,6 +150,7 @@ class Consumer implements ConsumerContract
     public function consume(): void
     {
         $this->cancelStopConsume();
+        $this->messageCounter->reset();
         $this->configureRestartTimer();
         $stopTimer = $this->configureStopTimer();
 
@@ -235,7 +236,7 @@ class Consumer implements ConsumerContract
         $this->stopReason = null;
     }
 
-    /** Count the number of messages consumed by this consumer */
+    /** Count the number of messages handled since consume() was last called. */
     public function consumedMessagesCount(): int
     {
         return $this->messageCounter->messagesCounted();
@@ -475,8 +476,10 @@ class Consumer implements ConsumerContract
 
     private function configureStopTimer(): Timer
     {
-        $stopTimer = $this->config->getMaxTime() === 0 ? new InfiniteTimer : new Timer;
-        $stopTimer->start($this->config->getMaxTime() * 1000);
+        $maxTime = $this->config->getMaxTime();
+
+        $stopTimer = $maxTime === null ? new InfiniteTimer : new Timer;
+        $stopTimer->start(($maxTime ?? 0) * 1000);
 
         return $stopTimer;
     }

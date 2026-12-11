@@ -31,9 +31,9 @@ class Builder
 
     protected Closure|Handler $handler;
 
-    protected int $maxMessages;
+    protected ?int $maxMessages = null;
 
-    protected int $maxTime = 0;
+    protected ?int $maxTime = null;
 
     /** @var list<callable> */
     protected array $middlewares;
@@ -114,7 +114,6 @@ class Builder
         $this->connection = $connection;
 
         $this->handler = function () {};
-        $this->maxMessages = -1;
         $this->middlewares = [];
 
         $this->deserializer = app($connection->deserializer ?? MessageDeserializer::class);
@@ -201,17 +200,33 @@ class Builder
         return $this;
     }
 
-    /** Stop consuming after handling the given number of messages. */
+    /**
+     * Stop consuming after handling the given number of messages.
+     *
+     * @throws InvalidArgumentException
+     */
     public function stopAfterMessages(int $messages): self
     {
+        if ($messages < 1) {
+            throw new InvalidArgumentException("The consumer can only stop after at least 1 message, [{$messages}] given.");
+        }
+
         $this->maxMessages = $messages;
 
         return $this;
     }
 
-    /** Stop consuming after the given number of seconds. */
+    /**
+     * Stop consuming after the given number of seconds.
+     *
+     * @throws InvalidArgumentException
+     */
     public function stopAfterSeconds(int $seconds): self
     {
+        if ($seconds < 1) {
+            throw new InvalidArgumentException("The consumer can only stop after at least 1 second, [{$seconds}] given.");
+        }
+
         $this->maxTime = $seconds;
 
         return $this;

@@ -123,6 +123,40 @@ final class ConsumerTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function it_counts_the_message_limit_again_on_each_call_to_consume(): void
+    {
+        $messages = array_map(function (int $offset) {
+            $message = new Message;
+            $message->err = 0;
+            $message->topic_name = 'test';
+            $message->payload = '{"body": "message payload"}';
+            $message->headers = [];
+            $message->partition = 0;
+            $message->offset = $offset;
+
+            return $message;
+        }, [0, 1, 2]);
+
+        $this->mockConsumerWithMessage(...$messages);
+        $this->mockProducer();
+
+        $handled = [];
+
+        $consumer = Kafka::consumer(['test'])
+            ->withHandler(function (ConsumerMessage $message) use (&$handled) {
+                $handled[] = $message->getOffset();
+            })
+            ->stopAfterMessages(1)
+            ->build();
+
+        $consumer->consume();
+        $consumer->consume();
+
+        $this->assertSame([0, 1], $handled);
+        $this->assertSame(1, $consumer->consumedMessagesCount());
+    }
+
+    #[Test]
     public function consume_message_with_error(): void
     {
         $this->mockProducer();
@@ -829,7 +863,6 @@ final class ConsumerTest extends LaravelKafkaTestCase
             handler: new MessageHandler($fakeHandler),
             sasl: null,
             dlq: null,
-            maxMessages: -1,
             stopAfterLastMessage: true,
         );
 
@@ -907,7 +940,6 @@ final class ConsumerTest extends LaravelKafkaTestCase
             handler: new MessageHandler($fakeHandler),
             sasl: null,
             dlq: null,
-            maxMessages: -1,
             stopAfterLastMessage: true,
         );
 
@@ -940,7 +972,6 @@ final class ConsumerTest extends LaravelKafkaTestCase
             handler: new MessageHandler($fakeHandler),
             sasl: null,
             dlq: null,
-            maxMessages: -1,
             stopAfterLastMessage: true,
         );
 
@@ -985,7 +1016,6 @@ final class ConsumerTest extends LaravelKafkaTestCase
             handler: new MessageHandler($fakeHandler),
             sasl: null,
             dlq: null,
-            maxMessages: -1,
             stopAfterLastMessage: true,
         );
 
@@ -1545,7 +1575,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
     }
 
     private function configForFailingHandler(
-        int $maxMessages = -1,
+        ?int $maxMessages = null,
         bool|Closure $skipFailedMessages = false,
         bool $autoCommit = true,
         ?string $dlq = null,

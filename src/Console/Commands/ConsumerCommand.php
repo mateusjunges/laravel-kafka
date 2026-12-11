@@ -57,6 +57,16 @@ class ConsumerCommand extends Command
             return SymfonyCommand::FAILURE;
         }
 
+        foreach (['max-messages', 'max-time'] as $option) {
+            $value = $this->option($option);
+
+            if ($value !== null && filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+                $this->components->error("The [--{$option}] option must be a whole number of at least 1, [{$value}] given.");
+
+                return SymfonyCommand::FAILURE;
+            }
+        }
+
         try {
             $this->consumer = $kafka->consumerFor($class)
                 ->when($this->option('max-messages'), fn (Builder $builder, string $maxMessages) => $builder->stopAfterMessages((int) $maxMessages))

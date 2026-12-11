@@ -152,6 +152,8 @@ $consumer = \Junges\Kafka\Facades\Kafka::consumer()->stopAfterMessages(100);
 $consumer = \Junges\Kafka\Facades\Kafka::consumer()->stopAfterSeconds(3600);
 ```
 
+Both must be at least 1. The messages and the time are counted again each time `consume()` is called, as is the number returned by `consumedMessagesCount()`.
+
 To stop once there are no messages left, see [stopping the consumer when there are no messages left](../advanced-usage/stop-consumer-after-last-message.md).
 
 ### Setting Kafka configuration options

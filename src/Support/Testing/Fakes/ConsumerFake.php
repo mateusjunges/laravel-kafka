@@ -49,6 +49,7 @@ class ConsumerFake implements Consumer
     public function consume(): void
     {
         $this->cancelStopConsume();
+        $this->messageCounter->reset();
 
         $exception = null;
 
@@ -87,7 +88,7 @@ class ConsumerFake implements Consumer
         $this->stopReason = null;
     }
 
-    /** Count the number of messages consumed by this consumer */
+    /** Count the number of messages handled since consume() was last called. */
     public function consumedMessagesCount(): int
     {
         return $this->messageCounter->messagesCounted();

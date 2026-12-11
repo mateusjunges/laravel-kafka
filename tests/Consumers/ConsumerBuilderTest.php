@@ -22,6 +22,7 @@ use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use LogicException;
 use Mockery as m;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use RdKafka\KafkaConsumer;
 use RdKafka\Message;
 use RdKafka\TopicPartition;
@@ -135,6 +136,28 @@ final class ConsumerBuilderTest extends LaravelKafkaTestCase
         $maxMessages = $this->getPropertyWithReflection('maxMessages', $consumer);
 
         $this->assertEquals(2, $maxMessages);
+    }
+
+    #[Test]
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function it_rejects_a_message_limit_below_one(int $messages): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The consumer can only stop after at least 1 message, [{$messages}] given.");
+
+        Builder::create(new ConnectionConfig('default', 'broker'))->stopAfterMessages($messages);
+    }
+
+    #[Test]
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function it_rejects_a_time_limit_below_one_second(int $seconds): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The consumer can only stop after at least 1 second, [{$seconds}] given.");
+
+        Builder::create(new ConnectionConfig('default', 'broker'))->stopAfterSeconds($seconds);
     }
 
     #[Test]
