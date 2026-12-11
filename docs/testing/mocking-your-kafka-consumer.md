@@ -55,7 +55,7 @@ Only the topic name and the body of the messages are usually relevant. The parti
 
 ### Failed messages
 
-Faked consumers handle failed messages like real ones: they are [retried](../consuming-messages/handling-failed-messages.md), with the attempt number available through `getAttempts()`, the failure callback is called, and the message is then sent to the dead letter queue, skipped, or stops the consumer with a `Junges\Kafka\Exceptions\ConsumerException`. Messages sent to the dead letter queue are recorded like any published message, with the body, key and headers of the consumed message, and the [headers describing the failure](../consuming-messages/configuring-consumer-options.md#configuring-a-dead-letter-queue). You can assert them like the messages your code publishes:
+Faked consumers handle failed messages like real ones: they are [retried](../consuming-messages/handling-failed-messages.md), with the attempt number available through `getAttempts()`, the failure callback is called, and the message is then sent to the dead letter queue, skipped, or stops the consumer with a `Junges\Kafka\Exceptions\ConsumerException`. Messages sent to the dead letter queue are recorded like any published message, with the body given to `shouldReceiveMessages()`, not serialized, the key and headers of the consumed message, and the [headers describing the failure](../consuming-messages/configuring-consumer-options.md#configuring-a-dead-letter-queue). You can assert them like the messages your code publishes:
 
 ```php
 use Junges\Kafka\Consumers\DeadLetterHeaders;
@@ -63,7 +63,7 @@ use Junges\Kafka\Contracts\ProducerMessage;
 
 Kafka::consumerFor(OrdersConsumer::class)->build()->consume();
 
-Kafka::assertPublishedOn('orders-dlq', null, function (ProducerMessage $message) {
+Kafka::assertPublishedOn('orders-dlq', function (ProducerMessage $message) {
     return $message->getHeaders()[DeadLetterHeaders::EXCEPTION_CLASS] === OrderNotFound::class;
 });
 ```

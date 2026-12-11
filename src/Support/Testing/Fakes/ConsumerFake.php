@@ -208,7 +208,8 @@ class ConsumerFake implements Consumer
     /**
      * Publish a failed message to the dead letter queue through the faked producer, so it is recorded
      * like any published message, with the body, key and headers of the consumed message, and the
-     * headers a real consumer adds.
+     * headers a real consumer adds. Faked connections always give the consumer that producer; a
+     * consumer created without one, directly in a test, only dispatches the event.
      */
     private function sendToDeadLetterQueue(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage): void
     {
