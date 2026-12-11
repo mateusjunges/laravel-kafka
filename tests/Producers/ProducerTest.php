@@ -4,11 +4,11 @@ namespace Junges\Kafka\Tests\Producers;
 
 use Illuminate\Support\Facades\Event;
 use Junges\Kafka\Config\Config;
-use Junges\Kafka\Events\CouldNotPublishMessage as CouldNotPublishMessageEvent;
 use Junges\Kafka\Events\KafkaErrorOccurred;
 use Junges\Kafka\Events\MessageDelivered;
 use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Events\MessagePublished;
+use Junges\Kafka\Events\PublishingFailed;
 use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
@@ -239,7 +239,7 @@ final class ProducerTest extends LaravelKafkaTestCase
         }
 
         Event::assertDispatched(MessageDeliveryFailed::class);
-        Event::assertDispatched(CouldNotPublishMessageEvent::class, fn (CouldNotPublishMessageEvent $event) => $event->errorCode === RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION
+        Event::assertDispatched(PublishingFailed::class, fn (PublishingFailed $event) => $event->errorCode === RD_KAFKA_RESP_ERR_TOPIC_EXCEPTION
             && $event->throwable === $exception
             && $event->connection === 'orders');
     }
@@ -266,7 +266,7 @@ final class ProducerTest extends LaravelKafkaTestCase
         $producer->produceSync(Message::create('orders'));
 
         Event::assertDispatchedTimes(MessageDeliveryFailed::class, 1);
-        Event::assertNotDispatched(CouldNotPublishMessageEvent::class);
+        Event::assertNotDispatched(PublishingFailed::class);
     }
 
     #[Test]

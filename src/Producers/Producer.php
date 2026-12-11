@@ -10,11 +10,11 @@ use Junges\Kafka\Concerns\ManagesTransactions;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\ProducerMessage;
-use Junges\Kafka\Events\CouldNotPublishMessage as CouldNotPublishMessageEvent;
 use Junges\Kafka\Events\KafkaErrorOccurred;
 use Junges\Kafka\Events\MessageDelivered;
 use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Events\MessagePublished;
+use Junges\Kafka\Events\PublishingFailed;
 use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
@@ -128,7 +128,7 @@ class Producer implements ManagedProducer
 
         $exception = new MessageNotDelivered(end($failures));
 
-        $this->dispatcher->dispatch(new CouldNotPublishMessageEvent(
+        $this->dispatcher->dispatch(new PublishingFailed(
             $exception->getCode(),
             $exception->getMessage(),
             $exception,
@@ -182,7 +182,7 @@ class Producer implements ManagedProducer
                 }
             }, $this->config->flushRetrySleepInMs);
         } catch (CouldNotPublishMessage $exception) {
-            $this->dispatcher->dispatch(new CouldNotPublishMessageEvent(
+            $this->dispatcher->dispatch(new PublishingFailed(
                 $exception->getCode(),
                 $exception->getMessage(),
                 $exception,

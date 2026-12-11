@@ -7,7 +7,7 @@ use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\MessageConsumed;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Events\MessageSkipped;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Facades\Kafka;
@@ -107,13 +107,13 @@ final class ConsumerFakeFailuresTest extends LaravelKafkaTestCase
     #[Test]
     public function it_sends_failed_messages_to_the_dead_letter_queue(): void
     {
-        Event::fake([MessageSentToDLQ::class]);
+        Event::fake([MessageSentToDlq::class]);
         $this->receive('failing', 'ok');
 
         $this->consumer()->withDlq()->build()->consume();
 
         $this->assertSame(['failing', 'ok'], $this->handled);
-        Event::assertDispatched(MessageSentToDLQ::class, fn (MessageSentToDLQ $event) => $event->payload === '{"name":"failing"}'
+        Event::assertDispatched(MessageSentToDlq::class, fn (MessageSentToDlq $event) => $event->payload === '{"name":"failing"}'
             && $event->throwable->getMessage() === 'fail');
     }
 

@@ -11,7 +11,7 @@ use Throwable;
  * received, with the topic, partition and offset it was consumed from, while the payload, key and headers are
  * the ones published to the dead letter queue.
  */
-final readonly class MessageSentToDLQ
+final readonly class MessageSentToDlq
 {
     public function __construct(
         public ConsumerMessage $message,

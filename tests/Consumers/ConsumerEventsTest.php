@@ -16,17 +16,17 @@ use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
+use Junges\Kafka\Events\ConsumingMessage;
 use Junges\Kafka\Events\KafkaErrorOccurred;
 use Junges\Kafka\Events\MessageConsumed;
 use Junges\Kafka\Events\MessageFailed;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Events\MessageSkipped;
 use Junges\Kafka\Events\OffsetCommitFailed;
 use Junges\Kafka\Events\OffsetsCommitted;
 use Junges\Kafka\Events\PartitionsAssigned;
 use Junges\Kafka\Events\PartitionsRevoked;
 use Junges\Kafka\Events\RetryingMessage;
-use Junges\Kafka\Events\StartedConsumingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Message\Deserializers\JsonDeserializer;
@@ -55,7 +55,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
         Event::assertDispatched(ConsumerStarting::class, fn (ConsumerStarting $event) => $event->consumer === $consumer);
         Event::assertDispatched(ConsumerStopped::class, fn (ConsumerStopped $event) => $event->consumer === $consumer
             && $event->reason === StopReason::MessageLimit
-            && $event->exception === null);
+            && $event->throwable === null);
     }
 
     #[Test]
@@ -72,7 +72,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
             $this->fail('The consumer should stop when a message fails.');
         } catch (ConsumerException $exception) {
             Event::assertDispatched(ConsumerStopped::class, fn (ConsumerStopped $event) => $event->reason === StopReason::Failed
-                && $event->exception === $exception);
+                && $event->throwable === $exception);
         }
     }
 
@@ -143,7 +143,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
         $consumer = $this->makeConsumer(maxMessages: 1);
         $consumer->consume();
 
-        Event::assertDispatched(StartedConsumingMessage::class, fn (StartedConsumingMessage $event) => $event->consumer === $consumer
+        Event::assertDispatched(ConsumingMessage::class, fn (ConsumingMessage $event) => $event->consumer === $consumer
             && $event->message->getBody() === '{"body":"ok"}');
         Event::assertDispatched(MessageConsumed::class, fn (MessageConsumed $event) => $event->consumer === $consumer
             && $event->message->getBody() === ['body' => 'ok']);
@@ -232,7 +232,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
         $consumer = $this->makeConsumer(maxMessages: 1, dlq: 'test-topic-dlq');
         $consumer->consume();
 
-        Event::assertDispatched(MessageSentToDLQ::class, fn (MessageSentToDLQ $event) => $event->consumer === $consumer
+        Event::assertDispatched(MessageSentToDlq::class, fn (MessageSentToDlq $event) => $event->consumer === $consumer
             && $event->topic === 'test-topic-dlq'
             && $event->message->getTopicName() === 'test-topic'
             && $event->message->getOffset() === 7

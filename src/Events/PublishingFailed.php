@@ -4,7 +4,7 @@ namespace Junges\Kafka\Events;
 
 use Throwable;
 
-final readonly class CouldNotPublishMessage
+final readonly class PublishingFailed
 {
     public function __construct(
         public int $errorCode,

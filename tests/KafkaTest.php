@@ -13,8 +13,8 @@ use Junges\Kafka\Config\Sasl;
 use Junges\Kafka\Consumers\Builder as ConsumerBuilder;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\ProducerMessage;
-use Junges\Kafka\Events\CouldNotPublishMessage as CouldNotPublishMessageEvent;
 use Junges\Kafka\Events\MessagePublished;
+use Junges\Kafka\Events\PublishingFailed;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\Deserializers\JsonDeserializer;
@@ -484,7 +484,7 @@ final class KafkaTest extends LaravelKafkaTestCase
         try {
             Kafka::publishSync('test')->withBody(['foo' => 'bar'])->send();
         } finally {
-            Event::assertDispatched(CouldNotPublishMessageEvent::class, fn (CouldNotPublishMessageEvent $event) => $event->throwable instanceof CouldNotPublishMessage
+            Event::assertDispatched(PublishingFailed::class, fn (PublishingFailed $event) => $event->throwable instanceof CouldNotPublishMessage
                 && $event->errorCode === RD_KAFKA_RESP_ERR__FAIL
                 && $event->message === $expectedMessage
                 && $event->connection === config('kafka.default'));
