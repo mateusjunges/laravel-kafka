@@ -5,6 +5,7 @@ namespace Junges\Kafka\Tests;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
+use Junges\Kafka\Connection;
 use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\MessageSentToDLQ;
@@ -509,6 +510,31 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
         Kafka::macro('onTopicExample', fn () => 'this is a test');
 
         $this->assertSame('this is a test', $this->fake->onTopicExample());
+    }
+
+    #[Test]
+    public function transactions_record_their_messages(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        Kafka::fake();
+
+        $result = Kafka::transaction(function (Connection $connection) {
+            $connection->publish('ledger')->withBody(['amount' => 10])->send();
+
+            return 'done';
+        });
+
+        $this->assertSame('done', $result);
+        Kafka::assertPublishedOn('ledger');
+    }
+
+    #[Test]
+    public function faked_connections_have_no_lag(): void
+    {
+        Kafka::fake();
+
+        $this->assertSame([], Kafka::lag('orders-group', ['orders']));
     }
 }
 

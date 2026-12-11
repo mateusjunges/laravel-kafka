@@ -13,6 +13,7 @@ use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Events\MessageDeliveryFailed;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException;
+use Junges\Kafka\Producers\ManagedProducer;
 use Junges\Kafka\Producers\PendingMessage;
 use Junges\Kafka\Producers\Producer;
 use LogicException;
@@ -192,10 +193,14 @@ class Connection
         $this->producer?->flush();
     }
 
-    /** Get how many messages were queued on this connection, to check later whether the messages queued from then on were delivered. */
+    /**
+     * Get how many messages were queued on this connection, to check later whether the messages queued from then on were delivered.
+     *
+     * @internal
+     */
     public function producedMessages(): int
     {
-        return $this->producer?->producedMessages() ?? 0;
+        return $this->producer instanceof ManagedProducer ? $this->producer->producedMessages() : 0;
     }
 
     /**
@@ -205,7 +210,7 @@ class Connection
      */
     public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
     {
-        return $this->producer?->pullFailedDeliveries($from, $until) ?? [];
+        return $this->producer instanceof ManagedProducer ? $this->producer->pullFailedDeliveries($from, $until) : [];
     }
 
     /** Set a callback for the delivery report of each produced message. */

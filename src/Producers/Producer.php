@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\App;
 use Junges\Kafka\Concerns\ManagesTransactions;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Contracts\MessageSerializer;
-use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\CouldNotPublishMessage as CouldNotPublishMessageEvent;
 use Junges\Kafka\Events\KafkaErrorOccurred;
@@ -27,7 +26,7 @@ use RdKafka\ProducerTopic;
 use Throwable;
 use WeakReference;
 
-class Producer implements ProducerContract
+class Producer implements ManagedProducer
 {
     use ManagesTransactions;
 

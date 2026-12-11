@@ -96,6 +96,14 @@ Kafka::connection('payments')->transaction(function (Connection $connection) {
 });
 ```
 
+When the transactional connection is the default one, `Kafka::transaction()` runs the transaction on it, like `DB::transaction()` does for databases:
+
+```php
+Kafka::transaction(function (Connection $connection) {
+    $connection->publish('ledger')->withBody(['order_id' => 1, 'amount' => 100])->send();
+});
+```
+
 The transaction is committed once the callback returns, and the value returned by the callback is returned by `transaction`. If the callback throws, the transaction is aborted, none of its messages are delivered, and the exception is rethrown.
 
 Kafka only accepts messages from a producer with a `transactional.id` inside a transaction, so publishing through such a connection outside the callback of `transaction` throws a `Junges\Kafka\Exceptions\Transactions\TransactionRequired` exception, which extends `LogicException`. Faked connections behave the same way. Use a separate connection without a `transactional.id` for the messages you publish outside transactions. A `transactional.id` that is `null` or empty, for instance from an environment variable that is not set, leaves the connection without transactions.

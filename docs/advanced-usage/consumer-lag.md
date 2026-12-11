@@ -3,12 +3,12 @@ title: Consumer lag
 weight: 11
 ---
 
-The lag of a consumer group is the number of messages published to its topics that it has not consumed yet. A lag that keeps growing means its consumers can't keep up, or are not running. Use the `lag` method of a connection to get the lag of a consumer group on each partition of the given topics:
+The lag of a consumer group is the number of messages published to its topics that it has not consumed yet. A lag that keeps growing means its consumers can't keep up, or are not running. Use the `lag` method to get the lag of a consumer group on each partition of the given topics. It uses the default connection, and `Kafka::connection('name')->lag()` uses another one:
 
 ```php
 use Junges\Kafka\Facades\Kafka;
 
-$partitions = Kafka::connection()->lag('orders-group', ['orders']);
+$partitions = Kafka::lag('orders-group', ['orders']);
 
 foreach ($partitions as $partition) {
     logger()->info("Partition {$partition->partition} of {$partition->topic} is {$partition->lag} messages behind.");

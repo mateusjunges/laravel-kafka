@@ -43,16 +43,6 @@ class ProducerFake implements Producer
         $this->produce($message, $serializer);
     }
 
-    public function producedMessages(): int
-    {
-        return 0;
-    }
-
-    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array
-    {
-        return [];
-    }
-
     public function flush(): void {}
 
     public function hasFatalError(): bool

@@ -24,7 +24,7 @@ public function test_orders_are_published()
 <x-sponsors.request-sponsor/>
 ```
 
-The fake replaces every [connection](../advanced-usage/connections.md), so messages published with `publish`, `publishSync` or through `Kafka::connection('name')` are all recorded, and connections that are not configured can be used without a configuration. Global [middlewares](../advanced-usage/middlewares.md) are kept, so faked consumers go through them like real ones.
+The fake replaces every [connection](../advanced-usage/connections.md), so messages published with `publish`, `publishSync` or through `Kafka::connection('name')` are all recorded, and connections that are not configured can be used without a configuration. Global [middlewares](../advanced-usage/middlewares.md) are kept, so faked consumers go through them like real ones. [Transactions](../producing-messages/configuring-producers.md) run their callback and record its messages, and [consumer lag](../advanced-usage/consumer-lag.md) is an empty list, as faked connections don't connect to Kafka.
 
 The following assertions are available:
 

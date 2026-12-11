@@ -2,8 +2,6 @@
 
 namespace Junges\Kafka\Contracts;
 
-use Junges\Kafka\Events\MessageDeliveryFailed;
-
 interface Producer
 {
     /**
@@ -21,19 +19,6 @@ interface Producer
      */
     public function produceSync(ProducerMessage $message, ?MessageSerializer $serializer = null): void;
 
-    /** Get how many messages were queued on this producer, to check later whether the messages queued from then on were delivered. */
-    public function producedMessages(): int;
-
-    /**
-     * Get and forget the delivery failures of the messages queued between the given positions, so each one is thrown or
-     * reported once. Messages published in a transaction are not tracked, as committing the transaction fails instead.
-     *
-     * @internal
-     *
-     * @return list<MessageDeliveryFailed>
-     */
-    public function pullFailedDeliveries(int $from = 0, ?int $until = null): array;
-
     /**
      * Wait until every queued message is delivered to Kafka.
      *
@@ -41,7 +26,7 @@ interface Producer
      */
     public function flush(): void;
 
-    /** Whether the producer hit a fatal error, after which librdkafka can't use it anymore. */
+    /** Whether the producer hit a fatal error, after which librdkafka can't use it anymore, so the connection replaces it. */
     public function hasFatalError(): bool;
 
     /**
