@@ -26,6 +26,9 @@ interface Producer
      */
     public function flush(): void;
 
+    /** Whether the producer hit a fatal error, after which librdkafka can't use it anymore, so the connection replaces it. */
+    public function hasFatalError(): bool;
+
     /**
      * Start a transaction. The first one also initializes the transactions of the producer, waiting for the given
      * timeout, or for the transaction timeout of the connection when none is given.

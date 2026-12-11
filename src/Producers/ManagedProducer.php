@@ -6,8 +6,9 @@ use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Events\MessageDeliveryFailed;
 
 /**
- * The parts of a producer the connections rely on to track delivery failures and replace broken producers. Producers
- * that only implement the Producer contract still work, without those features.
+ * The parts of a producer the connections rely on to track delivery failures. Producers that only implement the Producer
+ * contract still work, but the failed deliveries of their messages are not reported, nor detected by consumers whose
+ * handlers publish them. To keep them, extend the Producer class instead.
  *
  * @internal
  */
@@ -23,7 +24,4 @@ interface ManagedProducer extends ProducerContract
      * @return list<MessageDeliveryFailed>
      */
     public function pullFailedDeliveries(int $from = 0, ?int $until = null): array;
-
-    /** Whether the producer hit a fatal error, after which librdkafka can't use it anymore. */
-    public function hasFatalError(): bool;
 }

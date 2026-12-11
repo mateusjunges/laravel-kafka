@@ -89,7 +89,7 @@ class Connection
     public function producer(): ProducerContract
     {
         // librdkafka can't use a producer after a fatal error, like being fenced off by a newer transactional producer.
-        if ($this->producer instanceof ManagedProducer && $this->producer->hasFatalError()) {
+        if ($this->producer?->hasFatalError()) {
             $this->producer = null;
         }
 
@@ -312,7 +312,7 @@ class Connection
                 return $result;
             } catch (Throwable $exception) {
                 // After a fatal error, the producer can't be used anymore, so there is no transaction left to abort.
-                if ($producer instanceof ManagedProducer && $producer->hasFatalError()) {
+                if ($producer->hasFatalError()) {
                     throw $exception;
                 }
 

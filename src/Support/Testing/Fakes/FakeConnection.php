@@ -22,6 +22,12 @@ class FakeConnection extends Connection
         parent::__construct($config, $configureConsumer);
     }
 
+    /** Faked connections don't connect to Kafka, so consumer groups have no lag. */
+    public function lag(string $groupId, array $topics, int $timeoutInMs = 10000): array
+    {
+        return [];
+    }
+
     protected function newConsumerBuilder(array $topics, ?string $groupId): BuilderFake
     {
         return BuilderFake::create($this->getConfig(), $topics, $groupId)

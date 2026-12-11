@@ -9,6 +9,7 @@ use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Producers\Producer;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 
 final class CustomProducerTest extends LaravelKafkaTestCase
 {
@@ -33,6 +34,11 @@ final class CustomProducerTest extends LaravelKafkaTestCase
             public function flush(): void
             {
                 $this->calls[] = 'flush';
+            }
+
+            public function hasFatalError(): bool
+            {
+                return false;
             }
 
             public function beginTransaction(?int $timeoutInMilliseconds = null): void
@@ -63,6 +69,12 @@ final class CustomProducerTest extends LaravelKafkaTestCase
 
         $this->assertSame(['begin', 'produce', 'produceSync', 'commit', 'flush'], $producer->calls);
         $this->assertSame($producer, Kafka::connection()->producer(), 'The producer is kept, as it never reports a fatal error.');
+
+        try {
+            Kafka::transaction(fn () => throw new RuntimeException('Failed'));
+        } catch (RuntimeException) {
+            $this->assertSame('abort', $producer->calls[array_key_last($producer->calls)]);
+        }
         $this->assertSame(0, Kafka::connection()->producedMessages());
         $this->assertSame([], Kafka::connection()->pullFailedDeliveries());
     }
