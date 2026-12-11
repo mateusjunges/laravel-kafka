@@ -19,6 +19,7 @@ Changes that affect fewer applications:
 - Auto commit no longer commits every message synchronously, and custom committers only handle manual commits, see [committers](#committers).
 - The `kafka:restart-consumers` command was renamed to `kafka:restart`, see [restarting consumers](#restarting-consumers).
 - Middleware classes must declare a return type, see [middlewares](#middlewares).
+- The headers describing the exception of dead letter queue messages were renamed, see [dead letter queue headers](#dead-letter-queue-headers).
 - Faked consumers handle failed messages like real ones, see [testing](#testing).
 - Three events were renamed, the `MessageSentToDlq` event has new properties, and consumer events receive the consumer, see [events](#events).
 
@@ -265,6 +266,20 @@ The `Junges\Kafka\Contracts\ConsumerMessage` contract has new `getAttempts()` an
 
 Failed messages are now published to the dead letter queue by the package producer, using the producer options and flush settings of the connection, except `transactional.id`. They are flushed right away, and if the dead letter queue can't be reached, `consume()` throws a `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception without storing the offset of the message, so it is consumed again. Previously, the flush result was ignored, and the offset was stored even when the message never reached the dead letter queue. As they are published by the package producer, dead letter queue messages also dispatch the `PublishingMessage` and `MessagePublished` events.
 
+### Dead letter queue headers
+
+The headers describing the exception of the messages sent to the dead letter queue were renamed, to use the same `laravel-kafka::` prefix as the message id header. If something reads them, such as a consumer of the dead letter queue, update it:
+
+| v2.x | v3.0 |
+| --- | --- |
+| `kafka_throwable_message` | `laravel-kafka::exception-message`, now cut to its first 4 KB. |
+| `kafka_throwable_code` | `laravel-kafka::exception-code` |
+| `kafka_throwable_class_name` | `laravel-kafka::exception-class` |
+
+Dead letters now also carry the topic, partition, offset and timestamp of the original message, the consumer group, the number of attempts and the time the message failed. Their names are available as constants of `Junges\Kafka\Consumers\DeadLetterHeaders`, see [configuring a dead letter queue](/consuming-messages/configuring-consumer-options#configuring-a-dead-letter-queue). The context of `ContextAware` exceptions can no longer overwrite these headers.
+
+Messages already in the dead letter queue keep the old headers, so a consumer of the dead letter queue should read both names until they are processed.
+
 ### Committers
 
 In auto commit mode, the consumer no longer commits the offset of each message synchronously. Offsets are stored after each message is processed, and librdkafka commits them in the background every `auto.commit.interval.ms`, 5 seconds by default, and when the consumer stops. In our measurements against a local broker, this made consuming more than ten times faster. If the consumer process crashes, the messages processed since the last background commit are consumed again, while in v2 at most the last batch was. Lower the `auto.commit.interval.ms` option to make that window shorter. Background commit failures are reported to the offset commit callback, set with `onOffsetCommit()`.
@@ -307,7 +322,7 @@ Replace every use of `MessageSentToDLQ`, even though PHP class names ignore case
 The `Junges\Kafka\Events\MessageSentToDlq` event now describes both the consumed message and the one published to the dead letter queue:
 
 - Its new `message` property holds the consumed `ConsumerMessage`, with its topic, partition and offset, its new `topic` property holds the dead letter queue topic, and its new `consumer` property holds the consumer.
-- Its `headers` property now holds the headers published to the dead letter queue, which include the `kafka_throwable_*` headers describing the exception, instead of the headers of the consumed message. Those are available through `$event->message->getHeaders()`.
+- Its `headers` property now holds the headers published to the dead letter queue, which include the [headers describing the failure](#dead-letter-queue-headers), instead of the headers of the consumed message. Those are available through `$event->message->getHeaders()`.
 - Its `messageIdentifier` property was removed. Use the `getMessageIdentifier()` method, which now always returns a string.
 - Its `throwable` property is no longer nullable.
 

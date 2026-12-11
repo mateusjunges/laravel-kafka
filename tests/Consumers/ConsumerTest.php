@@ -5,12 +5,14 @@ namespace Junges\Kafka\Tests\Consumers;
 use Closure;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Sleep;
 use Junges\Kafka\Commit\VoidCommitter;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Consumers\Consumer;
+use Junges\Kafka\Consumers\DeadLetterHeaders;
 use Junges\Kafka\Consumers\MessageHandler;
 use Junges\Kafka\Contracts\Committer;
 use Junges\Kafka\Contracts\CommitterFactory;
@@ -735,14 +737,25 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $message->key = 'key';
         $message->topic_name = 'test-topic';
         $message->payload = '{"body": "message payload"}';
-        $message->offset = 0;
         $message->partition = 1;
-        $message->headers = [];
+        $message->offset = 42;
+        $message->timestamp = 1_700_000_000_000;
+        $message->headers = ['laravel-kafka::message-id' => 'message-id'];
+
+        Date::setTestNow(Date::createFromTimestampMs(1_800_000_000_123));
 
         $expectedHeaders = [
-            'kafka_throwable_message' => 'fail',
-            'kafka_throwable_code' => 0,
-            'kafka_throwable_class_name' => RuntimeException::class,
+            'laravel-kafka::message-id' => 'message-id',
+            DeadLetterHeaders::ORIGINAL_TOPIC => 'test-topic',
+            DeadLetterHeaders::ORIGINAL_PARTITION => '1',
+            DeadLetterHeaders::ORIGINAL_OFFSET => '42',
+            DeadLetterHeaders::ORIGINAL_TIMESTAMP => '1700000000000',
+            DeadLetterHeaders::CONSUMER_GROUP => 'group',
+            DeadLetterHeaders::ATTEMPTS => '1',
+            DeadLetterHeaders::FAILED_AT => '1800000000123',
+            DeadLetterHeaders::EXCEPTION_CLASS => RuntimeException::class,
+            DeadLetterHeaders::EXCEPTION_MESSAGE => 'fail',
+            DeadLetterHeaders::EXCEPTION_CODE => '0',
         ];
 
         $this->mockConsumerWithMessage($message);
@@ -762,8 +775,8 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer = new Consumer($config, new JsonDeserializer);
         $consumer->consume();
 
-        Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) {
-            return $e->throwable instanceof RuntimeException;
+        Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) use ($expectedHeaders) {
+            return $e->throwable instanceof RuntimeException && $e->headers === $expectedHeaders;
         });
     }
 
@@ -772,7 +785,14 @@ final class ConsumerTest extends LaravelKafkaTestCase
     {
         Event::fake();
 
-        $context = ['context_key' => 'context_value'];
+        $context = [
+            'context_key' => 'context_value',
+            'x-original' => 'overwritten',
+            DeadLetterHeaders::ORIGINAL_TOPIC => 'spoofed',
+            7 => 'integer key',
+            '' => 'empty key',
+            'not-a-string' => 3,
+        ];
 
         $fakeHandler = new class($context) implements Handler
         {
@@ -791,13 +811,23 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $message->payload = '{"body": "message payload"}';
         $message->offset = 0;
         $message->partition = 1;
-        $message->headers = [];
+        $message->headers = ['x-original' => 'original', 'laravel-kafka::message-id' => 'message-id'];
+
+        Date::setTestNow(Date::createFromTimestampMs(1_800_000_000_123));
 
         $expectedHeaders = [
-            'kafka_throwable_message' => 'fail',
-            'kafka_throwable_code' => 0,
-            'kafka_throwable_class_name' => ContextAwareException::class,
+            'x-original' => 'overwritten',
+            'laravel-kafka::message-id' => 'message-id',
             'context_key' => 'context_value',
+            DeadLetterHeaders::ORIGINAL_TOPIC => 'test-topic',
+            DeadLetterHeaders::ORIGINAL_PARTITION => '1',
+            DeadLetterHeaders::ORIGINAL_OFFSET => '0',
+            DeadLetterHeaders::CONSUMER_GROUP => 'group',
+            DeadLetterHeaders::ATTEMPTS => '1',
+            DeadLetterHeaders::FAILED_AT => '1800000000123',
+            DeadLetterHeaders::EXCEPTION_CLASS => ContextAwareException::class,
+            DeadLetterHeaders::EXCEPTION_MESSAGE => 'fail',
+            DeadLetterHeaders::EXCEPTION_CODE => '0',
         ];
 
         $this->mockConsumerWithMessage($message);
@@ -817,8 +847,13 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer = new Consumer($config, new JsonDeserializer);
         $consumer->consume();
 
-        Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) {
-            return $e->throwable instanceof ContextAwareException;
+        Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) use ($expectedHeaders) {
+            $headers = $e->headers;
+            ksort($headers);
+            ksort($expectedHeaders);
+
+            // The context can't add headers whose key is empty or not a string, or whose value is not a string.
+            return $e->throwable instanceof ContextAwareException && $headers === $expectedHeaders;
         });
     }
 

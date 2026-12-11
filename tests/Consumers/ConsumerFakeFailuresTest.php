@@ -5,6 +5,7 @@ namespace Junges\Kafka\Tests\Consumers;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Sleep;
 use InvalidArgumentException;
+use Junges\Kafka\Consumers\DeadLetterHeaders;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\MessageConsumed;
 use Junges\Kafka\Events\MessageSentToDlq;
@@ -114,7 +115,11 @@ final class ConsumerFakeFailuresTest extends LaravelKafkaTestCase
 
         $this->assertSame(['failing', 'ok'], $this->handled);
         Event::assertDispatched(MessageSentToDlq::class, fn (MessageSentToDlq $event) => $event->payload === '{"name":"failing"}'
-            && $event->throwable->getMessage() === 'fail');
+            && $event->throwable->getMessage() === 'fail'
+            && $event->headers[DeadLetterHeaders::ORIGINAL_TOPIC] === 'orders'
+            && $event->headers[DeadLetterHeaders::ORIGINAL_OFFSET] === '0'
+            && $event->headers[DeadLetterHeaders::ATTEMPTS] === '1'
+            && $event->headers[DeadLetterHeaders::EXCEPTION_MESSAGE] === 'fail');
     }
 
     #[Test]
