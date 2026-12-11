@@ -27,7 +27,7 @@ abstract class LaravelKafkaTestCase extends Orchestra
                 'options' => ['auto.offset.reset' => 'latest'],
             ],
         ]);
-        $app['config']->set('kafka.cache_driver', 'array');
+        $app['config']->set('kafka.cache_store', 'array');
     }
 
     protected function getPackageProviders($app): array

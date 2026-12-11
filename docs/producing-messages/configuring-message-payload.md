@@ -83,4 +83,4 @@ Kafka::publish('orders')
     ->send();
 ```
 
-Consumed messages keep the id they were published with. When a consumed message has no id, for instance because it was published by another application, the consumer gives it a new one. The name of the header can be changed with the `message_id_key` key of the `config/kafka.php` file, or the `MESSAGE_ID_KEY` environment variable.
+Consumed messages keep the id they were published with. When a consumed message has no id, for instance because it was published by another application, the consumer gives it a new one. The name of the header can be changed with the `message_id_key` key of the `config/kafka.php` file, or the `KAFKA_MESSAGE_ID_KEY` environment variable.

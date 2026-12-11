@@ -328,7 +328,7 @@ class Consumer implements ConsumerContract
     /** Get the last time either every consumer or the consumers with the name of this one were asked to restart. */
     protected function getLastRestart(): int
     {
-        $restarts = Cache::driver(config('kafka.cache_driver'))->many([
+        $restarts = Cache::store(config('kafka.cache_store'))->many([
             self::restartCacheKey(),
             self::restartCacheKey($this->getName()),
         ]);

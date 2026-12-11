@@ -4,7 +4,7 @@ Each section lists what to search for, and how to change it. The full upgrade gu
 
 ## Configuration (`config/kafka.php`)
 
-The file now defines named connections. Move each value the application customized into the `default` connection. The v2 defaults are between parentheses, and the environment variables read by each key did not change:
+The file now defines named connections. Move each value the application customized into the `default` connection. The v2 defaults are between parentheses, and the environment variables read by each key did not change, except the ones listed after the table:
 
 | v2 key (v2 default) | v3 key |
 | --- | --- |
@@ -19,7 +19,16 @@ The file now defines named connections. Move each value the application customiz
 | `flush_timeout_in_ms` (`1000`), `flush_retries` (`10`), `flush_retry_sleep_in_ms` (`100`) | `connections.default.producer.flush_timeout_ms`, `.flush_retries`, `.flush_retry_sleep_ms` |
 | `debug` (`false`) | `connections.default.options` with the `debug` option set to `all`. To keep `KAFKA_DEBUG` working: `'options' => env('KAFKA_DEBUG', false) ? ['debug' => 'all'] : []`. |
 | `partition`, `sleep_on_error` | Removed, they were never used. Remove `KAFKA_PARTITION` and `KAFKA_ERROR_SLEEP` from the `.env` and deployment files. |
-| `cache_driver`, `message_id_key` | Unchanged, at the top level of the file. |
+| `cache_driver` (`KAFKA_CACHE_DRIVER`, then `CACHE_DRIVER`, then `CACHE_STORE`, then `database`) | `cache_store`, at the top level of the file. It reads `KAFKA_CACHE_STORE`, and defaults to the default cache store of the application. |
+| `message_id_key` (`laravel-kafka::message-id`) | Unchanged, at the top level of the file. |
+
+Renamed environment variables. Search for them case sensitively in the `.env` files, `.env.example`, `phpunit.xml` and deployment files, and rename them. The old names are no longer read:
+
+| v2 | v3 |
+| --- | --- |
+| `KAFKA_MECHANISMS` | `KAFKA_MECHANISM` |
+| `MESSAGE_ID_KEY` | `KAFKA_MESSAGE_ID_KEY`. Renaming it matters: otherwise the id header silently changes to the default one, and the applications consuming the messages no longer find it. |
+| `KAFKA_CACHE_DRIVER` | `KAFKA_CACHE_STORE`. When the application relied on `CACHE_DRIVER` or `CACHE_STORE` instead, nothing changes, as the default cache store of the application reads them. |
 
 Application code reading the v2 keys, such as `config('kafka.brokers')`, must read the new ones, such as `config('kafka.connections.default.brokers')`.
 

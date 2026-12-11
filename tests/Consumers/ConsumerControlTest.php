@@ -129,7 +129,7 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
             ->expectsOutputToContain(FakeKafkaConsumer::class)
             ->assertSuccessful();
 
-        $this->assertNotNull(Cache::driver(config('kafka.cache_driver'))->get(Consumer::restartCacheKey(FakeKafkaConsumer::class)));
+        $this->assertNotNull(Cache::store(config('kafka.cache_store'))->get(Consumer::restartCacheKey(FakeKafkaConsumer::class)));
     }
 
     /**
