@@ -2,11 +2,13 @@
 
 namespace Junges\Kafka\Tests\Fakes;
 
+use Closure;
 use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\KafkaConsumer;
 use RuntimeException;
+use Throwable;
 
 final class FakeKafkaConsumer extends KafkaConsumer
 {
@@ -51,9 +53,11 @@ final class FakeKafkaConsumer extends KafkaConsumer
         return $this->options['dlq'] ?? null;
     }
 
-    public function skipFailedMessages(): bool
+    public function shouldSkipFailedMessage(Throwable $exception): bool
     {
-        return $this->options['skipFailedMessages'] ?? false;
+        $skip = $this->options['skipFailedMessages'] ?? false;
+
+        return $skip instanceof Closure ? $skip($exception) : $skip;
     }
 
     public function handle(ConsumerMessage $message, Consumer $consumer): void

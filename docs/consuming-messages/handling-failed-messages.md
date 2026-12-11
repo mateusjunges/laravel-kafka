@@ -161,6 +161,20 @@ $consumer = \Junges\Kafka\Facades\Kafka::consumer(['orders'])
 
 When the closure returns `false`, the consumer stops, as it would without `skipFailedMessages`. The closure receives the exception thrown while processing the message, not an exception thrown by the failure callback, and it is not called when the message is sent to a dead letter queue.
 
+[Consumer classes](class-structure.md) decide it with their `shouldSkipFailedMessage` method, which receives the exception the same way and returns `false` by default:
+
+```php
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+public function shouldSkipFailedMessage(Throwable $exception): bool
+{
+    return $exception instanceof ValidationException;
+}
+```
+
+Return `true` to skip every failed message, like calling `skipFailedMessages()` without arguments.
+
 ## Being notified of failed messages
 
 To run some code when a message is handled as failed, once its retries are used, override the `failed` method of a [consumer class](class-structure.md):

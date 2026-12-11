@@ -81,8 +81,8 @@ abstract class KafkaConsumer
         return null;
     }
 
-    /** Determine if failed messages are skipped when there is no dead letter queue, instead of stopping the consumer. */
-    public function skipFailedMessages(): bool
+    /** Determine if a failed message is skipped when there is no dead letter queue, instead of stopping the consumer. */
+    public function shouldSkipFailedMessage(Throwable $exception): bool
     {
         return false;
     }
@@ -112,7 +112,7 @@ abstract class KafkaConsumer
             ->withHandler($this->handle(...))
             ->onMessageFailed($this->failed(...))
             ->retryFailedMessages($this->failedMessageRetries(), $this->backoffInMilliseconds())
-            ->skipFailedMessages($this->skipFailedMessages());
+            ->skipFailedMessages($this->shouldSkipFailedMessage(...));
 
         foreach ($this->middleware() as $middleware) {
             $builder->withMiddleware($middleware);
