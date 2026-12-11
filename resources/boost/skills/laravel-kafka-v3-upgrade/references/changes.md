@@ -212,7 +212,7 @@ Search for `kafka_throwable_` in code reading dead letter queue messages, and in
 | v2 | v3 |
 | --- | --- |
 | `kafka_throwable_message` | `laravel-kafka::exception-message`, or `Junges\Kafka\Consumers\DeadLetterHeaders::EXCEPTION_MESSAGE` |
-| `kafka_throwable_code` | `laravel-kafka::exception-code` (`DeadLetterHeaders::EXCEPTION_CODE`), now a string |
+| `kafka_throwable_code` | `laravel-kafka::exception-code` (`DeadLetterHeaders::EXCEPTION_CODE`) |
 | `kafka_throwable_class_name` | `laravel-kafka::exception-class` (`DeadLetterHeaders::EXCEPTION_CLASS`) |
 
 Messages already in a dead letter queue keep the old headers. A consumer of a dead letter queue should read both names, falling back to the old one, until those messages are processed. Dead letters also carry new headers: the original topic, partition, offset and timestamp, the consumer group, the attempts and the failure time. Exception context can no longer overwrite them.

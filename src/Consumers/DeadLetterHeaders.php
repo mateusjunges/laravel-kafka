@@ -28,7 +28,7 @@ final class DeadLetterHeaders
     /** The group of the consumer that failed to handle the message, when it has one. */
     public const string CONSUMER_GROUP = 'laravel-kafka::consumer-group';
 
-    /** How many times the handler was called with the message. */
+    /** How many attempts were made to handle the message, counting the first one. */
     public const string ATTEMPTS = 'laravel-kafka::attempts';
 
     /** When the message was sent to the dead letter queue. */
@@ -37,11 +37,17 @@ final class DeadLetterHeaders
     /** The class of the exception thrown by the handler. */
     public const string EXCEPTION_CLASS = 'laravel-kafka::exception-class';
 
-    /** The message of the exception thrown by the handler. */
+    /** The message of the exception thrown by the handler, cut to its first 4 KB. */
     public const string EXCEPTION_MESSAGE = 'laravel-kafka::exception-message';
 
     /** The code of the exception thrown by the handler. */
     public const string EXCEPTION_CODE = 'laravel-kafka::exception-code';
+
+    /**
+     * Exception messages can be large, such as database errors holding a whole query. A dead letter
+     * larger than "message.max.bytes" is rejected, which would stop the consumer on every attempt.
+     */
+    private const int MAX_EXCEPTION_MESSAGE_BYTES = 4096;
 
     /**
      * Build the headers of a dead letter: the headers of the original message, then the context of
@@ -50,7 +56,7 @@ final class DeadLetterHeaders
      * @internal
      *
      * @param  array<string, mixed>  $headers  The headers of the original message.
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public static function for(ConsumerMessage $message, Throwable $throwable, array $headers, ?string $group): array
     {
@@ -60,16 +66,18 @@ final class DeadLetterHeaders
             self::ORIGINAL_TOPIC => $message->getTopicName(),
             self::ORIGINAL_PARTITION => $message->getPartition(),
             self::ORIGINAL_OFFSET => $message->getOffset(),
-            self::ORIGINAL_TIMESTAMP => $message->getTimestamp(),
+            // Kafka reports -1 for messages without a timestamp.
+            self::ORIGINAL_TIMESTAMP => $message->getTimestamp() >= 0 ? $message->getTimestamp() : null,
             self::CONSUMER_GROUP => $group,
             self::ATTEMPTS => $message->getAttempts(),
             self::FAILED_AT => Date::now()->getTimestampMs(),
             self::EXCEPTION_CLASS => $throwable::class,
-            self::EXCEPTION_MESSAGE => $throwable->getMessage(),
+            self::EXCEPTION_MESSAGE => mb_strcut($throwable->getMessage(), 0, self::MAX_EXCEPTION_MESSAGE_BYTES),
             self::EXCEPTION_CODE => $throwable->getCode(),
         ], fn (mixed $value) => $value !== null);
 
-        return [...$headers, ...$context, ...array_map(strval(...), $deadLetterHeaders)];
+        // array_replace keeps numeric header names, which spreading would renumber.
+        return array_replace($headers, $context, array_map(strval(...), $deadLetterHeaders));
     }
 
     /**

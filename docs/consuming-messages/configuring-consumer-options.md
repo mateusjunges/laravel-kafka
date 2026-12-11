@@ -34,12 +34,12 @@ Messages are published to the dead letter queue with their original payload, key
 | `laravel-kafka::original-topic` | `ORIGINAL_TOPIC` | The topic the message was consumed from. |
 | `laravel-kafka::original-partition` | `ORIGINAL_PARTITION` | The partition the message was consumed from. |
 | `laravel-kafka::original-offset` | `ORIGINAL_OFFSET` | The offset of the message in that partition. |
-| `laravel-kafka::original-timestamp` | `ORIGINAL_TIMESTAMP` | The Kafka timestamp of the message, in milliseconds since the Unix epoch. |
+| `laravel-kafka::original-timestamp` | `ORIGINAL_TIMESTAMP` | The Kafka timestamp of the message, in milliseconds since the Unix epoch, when it has one. |
 | `laravel-kafka::consumer-group` | `CONSUMER_GROUP` | The group of the consumer, when it has one. |
-| `laravel-kafka::attempts` | `ATTEMPTS` | How many times the handler was called with the message. |
+| `laravel-kafka::attempts` | `ATTEMPTS` | How many attempts were made to handle the message, counting the first one. |
 | `laravel-kafka::failed-at` | `FAILED_AT` | When the message was sent to the dead letter queue, in milliseconds since the Unix epoch. |
 | `laravel-kafka::exception-class` | `EXCEPTION_CLASS` | The class of the exception thrown by the handler. |
-| `laravel-kafka::exception-message` | `EXCEPTION_MESSAGE` | The message of the exception. |
+| `laravel-kafka::exception-message` | `EXCEPTION_MESSAGE` | The message of the exception, cut to its first 4 KB, so a long message, such as a database error holding a whole query, can't make the dead letter too large to publish. |
 | `laravel-kafka::exception-code` | `EXCEPTION_CODE` | The code of the exception. |
 
 Header values are strings, so the numbers are sent as strings. A consumer of the dead letter queue can read them to find, or to reprocess, the original message:

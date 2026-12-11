@@ -272,8 +272,8 @@ The headers describing the exception of the messages sent to the dead letter que
 
 | v2.x | v3.0 |
 | --- | --- |
-| `kafka_throwable_message` | `laravel-kafka::exception-message` |
-| `kafka_throwable_code` | `laravel-kafka::exception-code`, now sent as a string. |
+| `kafka_throwable_message` | `laravel-kafka::exception-message`, now cut to its first 4 KB. |
+| `kafka_throwable_code` | `laravel-kafka::exception-code` |
 | `kafka_throwable_class_name` | `laravel-kafka::exception-class` |
 
 Dead letters now also carry the topic, partition, offset and timestamp of the original message, the consumer group, the number of attempts and the time the message failed. Their names are available as constants of `Junges\Kafka\Consumers\DeadLetterHeaders`, see [configuring a dead letter queue](/consuming-messages/configuring-consumer-options#configuring-a-dead-letter-queue). The context of `ContextAware` exceptions can no longer overwrite these headers.

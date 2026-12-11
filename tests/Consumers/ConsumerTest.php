@@ -737,7 +737,6 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $message->key = 'key';
         $message->topic_name = 'test-topic';
         $message->payload = '{"body": "message payload"}';
-        $message->offset = 0;
         $message->partition = 1;
         $message->offset = 42;
         $message->timestamp = 1_700_000_000_000;
@@ -812,14 +811,23 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $message->payload = '{"body": "message payload"}';
         $message->offset = 0;
         $message->partition = 1;
-        $message->headers = ['x-original' => 'original'];
+        $message->headers = ['x-original' => 'original', 'laravel-kafka::message-id' => 'message-id'];
+
+        Date::setTestNow(Date::createFromTimestampMs(1_800_000_000_123));
 
         $expectedHeaders = [
             'x-original' => 'overwritten',
+            'laravel-kafka::message-id' => 'message-id',
             'context_key' => 'context_value',
             DeadLetterHeaders::ORIGINAL_TOPIC => 'test-topic',
+            DeadLetterHeaders::ORIGINAL_PARTITION => '1',
+            DeadLetterHeaders::ORIGINAL_OFFSET => '0',
+            DeadLetterHeaders::CONSUMER_GROUP => 'group',
+            DeadLetterHeaders::ATTEMPTS => '1',
+            DeadLetterHeaders::FAILED_AT => '1800000000123',
             DeadLetterHeaders::EXCEPTION_CLASS => ContextAwareException::class,
             DeadLetterHeaders::EXCEPTION_MESSAGE => 'fail',
+            DeadLetterHeaders::EXCEPTION_CODE => '0',
         ];
 
         $this->mockConsumerWithMessage($message);
@@ -840,11 +848,12 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer->consume();
 
         Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) use ($expectedHeaders) {
-            return $e->throwable instanceof ContextAwareException
-                && array_intersect_key($e->headers, $expectedHeaders) === $expectedHeaders
-                && ! array_key_exists(7, $e->headers)
-                && ! array_key_exists('', $e->headers)
-                && ! array_key_exists('not-a-string', $e->headers);
+            $headers = $e->headers;
+            ksort($headers);
+            ksort($expectedHeaders);
+
+            // The context can't add headers whose key is empty or not a string, or whose value is not a string.
+            return $e->throwable instanceof ContextAwareException && $headers === $expectedHeaders;
         });
     }
 
