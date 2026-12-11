@@ -84,6 +84,8 @@ class Factory implements Manager
     /**
      * Get the middlewares every consumer goes through.
      *
+     * @internal
+     *
      * @return list<Middleware|callable|class-string<Middleware>>
      */
     public function getConsumerMiddleware(): array
@@ -99,6 +101,8 @@ class Factory implements Manager
 
     /**
      * Get the callbacks that configure every consumer.
+     *
+     * @internal
      *
      * @return list<callable(ConsumerBuilder): mixed>
      */
@@ -171,16 +175,6 @@ class Factory implements Manager
     }
 
     /**
-     * Get how many messages were queued on each connection used so far.
-     *
-     * @return array<string, int>
-     */
-    public function producedMessages(): array
-    {
-        return array_map(fn (Connection $connection) => $connection->producedMessages(), $this->connections);
-    }
-
-    /**
      * Get and forget the delivery failures of the messages queued on each connection after the given positions.
      *
      * @internal
@@ -197,6 +191,22 @@ class Factory implements Manager
         }
 
         return $failures;
+    }
+
+    /**
+     * The callback receives the default connection.
+     *
+     * {@inheritDoc}
+     */
+    public function transaction(Closure $callback, int $attempts = 3): mixed
+    {
+        return $this->connection()->transaction($callback, $attempts);
+    }
+
+    /** {@inheritDoc} */
+    public function lag(string $groupId, array $topics, int $timeoutInMs = 10000): array
+    {
+        return $this->connection()->lag($groupId, $topics, $timeoutInMs);
     }
 
     /** {@inheritDoc} */
@@ -235,5 +245,15 @@ class Factory implements Manager
         foreach ($this->consumerConfigurationCallbacks as $callback) {
             $callback($builder);
         }
+    }
+
+    /**
+     * Get how many messages were queued on each connection used so far.
+     *
+     * @return array<string, int>
+     */
+    private function producedMessages(): array
+    {
+        return array_map(fn (Connection $connection) => $connection->producedMessages(), $this->connections);
     }
 }

@@ -70,6 +70,26 @@ final class ConnectionLagTest extends LaravelKafkaTestCase
         $this->assertSame([], Kafka::connection()->lag('orders-group', ['missing']));
     }
 
+    #[Test]
+    public function the_facade_gets_the_lag_on_the_default_connection(): void
+    {
+        $conf = null;
+
+        $kafkaConsumer = m::mock(KafkaConsumer::class);
+        $kafkaConsumer->shouldReceive('newTopic')->with('orders')->andReturn($topic = m::mock(KafkaConsumerTopic::class));
+        $kafkaConsumer->shouldReceive('getMetadata')->once()->with(false, $topic, 500)->andReturn($this->metadata([]));
+        $kafkaConsumer->shouldReceive('close')->once();
+
+        $this->app->bind(KafkaConsumer::class, function ($app, array $parameters) use ($kafkaConsumer, &$conf) {
+            $conf = $parameters['conf']->dump();
+
+            return $kafkaConsumer;
+        });
+
+        $this->assertSame([], Kafka::lag('orders-group', ['orders'], timeoutInMs: 500));
+        $this->assertSame('orders-group', $conf['group.id']);
+    }
+
     /** @param list<int> $partitionIds */
     private function metadata(array $partitionIds): Metadata
     {

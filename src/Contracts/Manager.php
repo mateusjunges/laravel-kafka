@@ -5,8 +5,10 @@ namespace Junges\Kafka\Contracts;
 use Closure;
 use Junges\Kafka\Connection;
 use Junges\Kafka\Consumers\Builder;
+use Junges\Kafka\Consumers\PartitionLag;
 use Junges\Kafka\KafkaConsumer;
 use Junges\Kafka\Producers\PendingMessage;
+use Throwable;
 
 interface Manager
 {
@@ -43,6 +45,29 @@ interface Manager
      * @param  callable(Builder): mixed  $callback
      */
     public function configureConsumersUsing(callable $callback): void;
+
+    /**
+     * Run the callback in a transaction of the default connection, so the messages it publishes through that
+     * connection are delivered all together, or not at all.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(Connection): TReturn  $callback
+     * @return TReturn
+     *
+     * @throws Throwable
+     */
+    public function transaction(Closure $callback, int $attempts = 3): mixed;
+
+    /**
+     * Get the lag of a consumer group on the given topics of the default connection, by partition.
+     *
+     * @param  list<string>  $topics
+     * @return list<PartitionLag>
+     *
+     * @throws \RdKafka\Exception
+     */
+    public function lag(string $groupId, array $topics, int $timeoutInMs = 10000): array;
 
     /** Wait until every message queued on the resolved connections is delivered. */
     public function flush(): void;

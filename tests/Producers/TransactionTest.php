@@ -64,6 +64,26 @@ final class TransactionTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function the_facade_runs_the_transaction_on_the_default_connection(): void
+    {
+        $producer = $this->mockTransactionalProducer();
+        $producer->shouldReceive('beginTransaction')->once();
+        $producer->shouldReceive('commitTransaction')->once();
+
+        $calls = 0;
+
+        $result = Kafka::transaction(function (Connection $connection) use (&$calls) {
+            $calls++;
+            $this->assertSame(Kafka::connection(), $connection);
+
+            return 'done';
+        }, attempts: 1);
+
+        $this->assertSame('done', $result);
+        $this->assertSame(1, $calls);
+    }
+
+    #[Test]
     public function it_aborts_the_transaction_when_the_callback_throws(): void
     {
         $producer = $this->mockTransactionalProducer();
