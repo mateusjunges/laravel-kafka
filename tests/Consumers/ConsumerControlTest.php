@@ -135,14 +135,19 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
     #[Test]
     public function it_uses_the_default_cache_store_of_the_application_when_no_store_is_configured(): void
     {
-        config(['kafka.cache_store' => null, 'cache.default' => 'array']);
+        config([
+            'cache.stores.app-default' => ['driver' => 'array'],
+            'cache.default' => 'app-default',
+            'kafka.cache_store' => null,
+        ]);
 
         $this->mockConsumerWithEndlessMessages();
 
         $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart-consumers'));
 
         $this->assertTrue($restarted);
-        $this->assertNotNull(Cache::store()->get(Consumer::restartCacheKey()));
+        $this->assertNotNull(Cache::store('app-default')->get(Consumer::restartCacheKey()));
+        $this->assertNull(Cache::store('array')->get(Consumer::restartCacheKey()));
     }
 
     /**

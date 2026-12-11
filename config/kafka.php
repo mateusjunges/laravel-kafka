@@ -105,7 +105,7 @@ return [
      | The cache store used to signal consumers to restart when running "php artisan kafka:restart-consumers".
      | When null, the default cache store of the application is used.
      */
-    'cache_store' => env('KAFKA_CACHE_STORE'),
+    'cache_store' => env('KAFKA_CACHE_STORE') ?: null,
 
     /*
      | The header used to store the message id.

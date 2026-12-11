@@ -22,13 +22,13 @@ Search the whole application except `vendor/` and `node_modules/`: `app/`, `rout
 List every usage of the package:
 
 ```bash
-grep -rnE "Junges\\\\Kafka|Kafka::|kafka:consume|config\(['\"]kafka\.|KAFKA_|MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.json' --include='Procfile' --include='Dockerfile*' --include='.env*'
+grep -rnE "Junges\\\\Kafka|Kafka::|kafka:consume|config\(['\"]kafka\.|KAFKA_|MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.json' --include='Procfile' --include='Dockerfile*' --include='.env*'
 ```
 
 Then list the usages of APIs that no longer exist, which must all be gone at the end of the upgrade:
 
 ```bash
-grep -rnE "withKafkaKey|withBodyKey|forgetBodyKey|asyncPublish|publishAsync|Kafka::fresh|Kafka::publish\((config|['\"][^'\"]*:[0-9]+)|MessageConsumer|extends +(\\\\?Junges\\\\Kafka\\\\Contracts\\\\)?Consumer\b|CallableConsumer|producerKey\(|withConsumerGroupId|withMaxMessages|withMaxTime|stopAfterLastMessage|stopOnFailure|withCommitBatchSize|withMaxCommitRetries|withSecurityProtocol|with(Error|Log|Stats|Rebalance|OffsetCommit|DrMsg|Consume)Cb|withOAuthBearerTokenRefreshCallback|withPartitionAssignmentCallback|assignPartitionsWithOffsets|withConfigOptions?\(|withDebug(En|Dis)abled|withFlush(Retries|Timeout|Callback)|withTransactionalId|kafka:consume +--|kafka\.(brokers|securityProtocol|sasl|consumer_group_id|consumer_timeout_ms|offset_reset|auto_commit|compression|debug|flush_|partition|sleep_on_error|cache_driver)|KAFKA_(ERROR_SLEEP|PARTITION|MECHANISMS|CACHE_DRIVER)\b|(^|[^_])MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.yml' --include='*.yaml' --include='*.sh' --include='Procfile' --include='Dockerfile*' --include='.env*'
+grep -rnE "withKafkaKey|withBodyKey|forgetBodyKey|asyncPublish|publishAsync|Kafka::fresh|Kafka::publish\((config|['\"][^'\"]*:[0-9]+)|MessageConsumer|extends +(\\\\?Junges\\\\Kafka\\\\Contracts\\\\)?Consumer\b|CallableConsumer|producerKey\(|withConsumerGroupId|withMaxMessages|withMaxTime|stopAfterLastMessage|stopOnFailure|withCommitBatchSize|withMaxCommitRetries|withSecurityProtocol|with(Error|Log|Stats|Rebalance|OffsetCommit|DrMsg|Consume)Cb|withOAuthBearerTokenRefreshCallback|withPartitionAssignmentCallback|assignPartitionsWithOffsets|withConfigOptions?\(|withDebug(En|Dis)abled|withFlush(Retries|Timeout|Callback)|withTransactionalId|kafka:consume +--|kafka\.(brokers|securityProtocol|sasl|consumer_group_id|consumer_timeout_ms|offset_reset|auto_commit|compression|debug|flush_|partition|sleep_on_error|cache_driver)|KAFKA_(ERROR_SLEEP|PARTITION|MECHANISMS|CACHE_DRIVER)\b|(^|[^_])MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='Procfile' --include='Dockerfile*' --include='.env*'
 ```
 
 Summarize the findings for the user, grouped by area: configuration, publishing, consumers, consumer commands and deployment files, custom committers or messages, and tests.
@@ -53,7 +53,7 @@ composer require mateusjunges/laravel-kafka:^3.0 --with-all-dependencies
 
 ## 5. Migrate the configuration
 
-1. If `config/kafka.php` exists, write down the values that differ from the v2 defaults listed in the configuration table of the reference, since the next command replaces the file. Then publish the new file with `php artisan vendor:publish --tag=laravel-kafka-config --force` and move the customized values into the `connections.default` connection, following the configuration table of the reference. The environment variables keep their names, except for the ones listed as removed. The new file looks like this:
+1. If `config/kafka.php` exists, write down the values that differ from the v2 defaults listed in the configuration table of the reference, since the next command replaces the file. Then publish the new file with `php artisan vendor:publish --tag=laravel-kafka-config --force` and move the customized values into the `connections.default` connection, following the configuration table of the reference. The environment variables keep their names, except for the three listed as renamed and the ones listed as removed in the reference. The new file looks like this:
 
    ```php
    return [

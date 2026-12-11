@@ -28,7 +28,7 @@ Renamed environment variables. Search for them case sensitively in the `.env` fi
 | --- | --- |
 | `KAFKA_MECHANISMS` | `KAFKA_MECHANISM` |
 | `MESSAGE_ID_KEY` | `KAFKA_MESSAGE_ID_KEY`. Renaming it matters: otherwise the id header silently changes to the default one, and the applications consuming the messages no longer find it. |
-| `KAFKA_CACHE_DRIVER` | `KAFKA_CACHE_STORE`. When the application relied on `CACHE_DRIVER` or `CACHE_STORE` instead, nothing changes, as the default cache store of the application reads them. |
+| `KAFKA_CACHE_DRIVER` | `KAFKA_CACHE_STORE`. Without it, the store is now `config('cache.default')` instead of `CACHE_DRIVER`, then `CACHE_STORE`, then `database`. Check that it resolves to the store used before, and that it is shared between the servers running consumers, or set `KAFKA_CACHE_STORE`. |
 
 Application code reading the v2 keys, such as `config('kafka.brokers')`, must read the new ones, such as `config('kafka.connections.default.brokers')`.
 
