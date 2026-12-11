@@ -105,6 +105,10 @@ class Config
         if ($maxTime !== null && $maxTime < 1) {
             throw new InvalidArgumentException("The consumer can only stop after at least 1 second, [{$maxTime}] given.");
         }
+
+        if ($transactionTimeoutInMs < 1) {
+            throw new InvalidArgumentException("The transaction timeout must be at least 1 millisecond, [{$transactionTimeoutInMs}] given.");
+        }
     }
 
     /**
