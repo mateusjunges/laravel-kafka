@@ -86,6 +86,7 @@ Search for: `Kafka::consumer(`, `withConsumerGroupId(`, `usingDeserializer(`, `u
 | `->stopAfterLastMessage()` | `->stopWhenEmpty()` |
 | `->withSecurityProtocol('SSL')` | The `security_protocol` of the connection, or `->withOption('security.protocol', 'SSL')`. |
 | `->withSasl(username: ..., password: ..., mechanisms: ...)` | `->withSasl(username: ..., password: ..., mechanism: ...)`. It also accepts the `Junges\Kafka\Config\SaslMechanism` and `SecurityProtocol` enums. |
+| `new Sasl(mechanisms: ...)`, `$sasl->getMechanisms()` on `Junges\Kafka\Config\Sasl` | `new Sasl(mechanism: ...)`, `$sasl->getMechanism()`. Its `securityProtocol` argument and `getSecurityProtocol()` were removed, as the security protocol belongs to the connection. |
 | `->withCommitBatchSize()`, `->withMaxCommitRetries()` | Remove them. Offsets are committed in the background, tune it with the `auto.commit.interval.ms` option. |
 | `->stopOnFailure()` | Remove it, it is the default. |
 | `->stopOnFailure(fn (Throwable $e) => ...)` | `->skipFailedMessages(fn (Throwable $e) => ! (...))`, negating the condition, as the closure now tells which failed messages are skipped. |
