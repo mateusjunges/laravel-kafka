@@ -145,10 +145,10 @@ The `kafka:consume` command now runs consumer classes, which extend `Junges\Kafk
 
 ```bash
 # v2.x
-php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq --maxMessage=1000
+php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq --maxTime=3600
 
 # v3.0
-php artisan kafka:consume OrdersConsumer --max-messages=1000
+php artisan kafka:consume OrdersConsumer --max-time=3600
 ```
 
 ```php
@@ -193,10 +193,12 @@ Each v2 option moves to the consumer class, to the connection, or to a renamed o
 | `--deserializer` | The `consumer.deserializer` key of the connection, or `$builder->withDeserializer()` in the `configure()` method. |
 | `--securityProtocol` | The `security_protocol` key of the connection. |
 | `--commit` | Removed, see [committers](#committers). |
-| `--maxMessage` | The `--max-messages` option. |
-| `--maxTime` | The `--max-time` option. |
+| `--maxMessage` | Remove it. v2 ignored it, so its consumers never stopped after a number of messages. The `--max-messages` option does stop the consumer, so only use it when your process monitor restarts consumers that exit successfully. |
+| `--maxTime` | The `--max-time` option. Remove it when it was `0`, which meant no limit in v2 and is now rejected. |
 
 **If you ran `kafka:consume` without `--groupId`, return `'anonymous'` from `group()`.** In v2, the command used the `anonymous` group when `--groupId` was not given, ignoring `KAFKA_CONSUMER_GROUP_ID`. A consumer class without `group()` uses the group of the connection instead, which has no committed offsets, so depending on `auto.offset.reset`, it would consume the topics again from the beginning, or skip the messages published while it was being deployed.
+
+The v2 command also always enabled auto commit, ignoring `KAFKA_AUTO_COMMIT`. If you set it to `false`, call `$builder->withAutoCommit()` in the `configure()` method of the consumer classes replacing these commands.
 
 The new `--stop-when-empty` option stops the consumer once there are no messages left. The command now writes a line for each message, like `queue:work`, and exits with a failure status code when consuming fails, instead of throwing the exception. See [consumer classes](/consuming-messages/class-structure) for details.
 
@@ -241,9 +243,14 @@ Handlers implementing `Illuminate\Contracts\Queue\ShouldQueue` are no longer dis
 // v2.x
 class OrderHandler implements Handler, ShouldQueue
 {
-    public function __invoke(ConsumerMessage $message, MessageConsumer $consumer): void
+    public function __invoke(ConsumerMessage $message, ?MessageConsumer $consumer = null): void
     {
         // Process the order...
+    }
+
+    public function onConnection(): string
+    {
+        return 'redis';
     }
 
     public function onQueue(): string
@@ -257,10 +264,12 @@ class OrderHandler implements Handler
 {
     public function __invoke(ConsumerMessage $message, Consumer $consumer): void
     {
-        ProcessOrder::dispatch($message->getBody())->onQueue('orders');
+        ProcessOrder::dispatch($message->getBody())->onConnection('redis')->onQueue('orders');
     }
 }
 ```
+
+Carry over the connection and queue of the handler. v2 sent the handlers without an `onQueue()` method to the queue named `default`, which may not be the default queue of the connection.
 
 As in v2, the offset of the message is stored once the job is dispatched, not once it is processed, so a job that fails is handled by the queue, not by the consumer. The consumer middlewares now run before the job is dispatched, instead of inside it.
 
