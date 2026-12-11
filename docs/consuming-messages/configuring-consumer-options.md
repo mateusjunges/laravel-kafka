@@ -131,7 +131,7 @@ With manual commit, the handler decides when offsets are committed, by calling t
 
 ```php
 $consumer = \Junges\Kafka\Facades\Kafka::consumer()
-    ->withManualCommit()
+    ->withAutoCommit(false)
     ->withHandler(function ($message, $consumer) {
         processMessage($message);
 

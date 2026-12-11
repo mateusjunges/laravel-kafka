@@ -185,7 +185,7 @@ class Builder
     }
 
     /** Specify the class that should be used to deserialize messages. */
-    public function usingDeserializer(MessageDeserializer $deserializer): self
+    public function withDeserializer(MessageDeserializer $deserializer): self
     {
         $this->deserializer = $deserializer;
 
@@ -193,7 +193,7 @@ class Builder
     }
 
     /** Specify the factory that should be used to build the committer. */
-    public function usingCommitterFactory(CommitterFactory $committerFactory): self
+    public function withCommitterFactory(CommitterFactory $committerFactory): self
     {
         $this->committerFactory = $committerFactory;
 
@@ -276,31 +276,30 @@ class Builder
     }
 
     /**
-     * Add a middleware the messages go through before being handled. Middlewares run in the order they are added,
-     * and receive the message and the next step of the pipeline. Middleware classes given by name are resolved
-     * from the service container.
+     * Add one or more middlewares the messages go through before being handled. Middlewares run in the order they are
+     * added, and receive the message and the next step of the pipeline. Middleware classes given by name are resolved
+     * from the service container. An array is always a list of middlewares, so give a method of an object with the
+     * first class callable syntax, like $object->method(...).
      *
-     * @param  Middleware|callable(ConsumerMessage, callable): mixed|class-string<Middleware>  $middleware
+     *
+     * @param  list<Middleware|callable|class-string<Middleware>>|Middleware|callable(ConsumerMessage, callable): mixed|class-string<Middleware>  $middleware
+     *
+     * @throws InvalidArgumentException
      */
-    public function withMiddleware(Middleware|callable|string $middleware): self
+    public function withMiddleware(array|Middleware|callable|string $middleware): self
     {
-        $this->middlewares[] = $middleware;
+        array_push($this->middlewares, ...MessageHandler::middlewareList($middleware));
 
         return $this;
     }
 
-    /** Enable or disable consumer auto commit option. */
+    /**
+     * Enable or disable auto commit, overriding the auto_commit key of the connection. Without auto commit, the
+     * handler commits the messages through the consumer it receives.
+     */
     public function withAutoCommit(bool $autoCommit = true): self
     {
         $this->autoCommit = $autoCommit;
-
-        return $this;
-    }
-
-    /** Enables manual commit. */
-    public function withManualCommit(): self
-    {
-        $this->autoCommit = false;
 
         return $this;
     }

@@ -226,7 +226,7 @@ final class ConsumerPublishingFailuresTest extends LaravelKafkaTestCase
         try {
             Kafka::consumer(['orders'])
                 ->stopAfterMessages(1)
-                ->withManualCommit()
+                ->withAutoCommit(false)
                 ->withHandler(function (ConsumerMessage $message, Consumer $consumer) use (&$thrown) {
                     Kafka::publish('invoices')->withBody(['order' => 1])->send();
 

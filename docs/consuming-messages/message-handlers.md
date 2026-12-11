@@ -71,7 +71,7 @@ The consumer passed to handlers can commit offsets itself, which is useful in [m
 
 ```php
 $consumer = \Junges\Kafka\Facades\Kafka::consumer(['orders'])
-    ->withManualCommit()
+    ->withAutoCommit(false)
     ->withHandler(function (ConsumerMessage $message, Consumer $consumer) {
         processOrder($message->getBody());
 

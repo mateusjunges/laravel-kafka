@@ -25,7 +25,7 @@ With manual commit, the handler decides when offsets are committed. Use it when 
 
 ## Enabling manual commit
 
-Call `withManualCommit()` when creating your consumer, and commit from your handler through the consumer it receives:
+Call `withAutoCommit(false)` when creating your consumer, and commit from your handler through the consumer it receives:
 
 ```php
 use Junges\Kafka\Contracts\Consumer;
@@ -33,7 +33,7 @@ use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Facades\Kafka;
 
 $consumer = Kafka::consumer(['orders'])
-    ->withManualCommit()
+    ->withAutoCommit(false)
     ->withHandler(function (ConsumerMessage $message, Consumer $consumer) {
         processOrder($message->getBody());
 
@@ -84,7 +84,7 @@ Kafka commits offsets per partition, so committing a message also commits every 
 $handled = 0;
 
 $consumer = Kafka::consumer(['page-views'])
-    ->withManualCommit()
+    ->withAutoCommit(false)
     ->withHandler(function (ConsumerMessage $message, Consumer $consumer) use (&$handled) {
         recordPageView($message->getBody());
 
@@ -109,7 +109,7 @@ Manual commit works with [dead letter queues](../consuming-messages/configuring-
 
 ```php
 $consumer = Kafka::consumer(['orders'])
-    ->withManualCommit()
+    ->withAutoCommit(false)
     ->retryFailedMessages(3, backoffInMs: 1000)
     ->withDlq('orders-dlq')
     ->withHandler(function (ConsumerMessage $message, Consumer $consumer) {

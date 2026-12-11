@@ -7,6 +7,7 @@ use Illuminate\Support\Traits\Macroable;
 use InvalidArgumentException;
 use Junges\Kafka\Config\ConnectionConfig;
 use Junges\Kafka\Consumers\Builder as ConsumerBuilder;
+use Junges\Kafka\Consumers\MessageHandler;
 use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Contracts\Middleware;
 use Junges\Kafka\Events\MessageDeliveryFailed;
@@ -76,9 +77,9 @@ class Factory implements Manager
     }
 
     /** {@inheritDoc} */
-    public function consumerMiddleware(array|Middleware|Closure|string $middleware): void
+    public function consumerMiddleware(array|Middleware|callable|string $middleware): void
     {
-        array_push($this->consumerMiddleware, ...(is_array($middleware) ? $middleware : [$middleware]));
+        array_push($this->consumerMiddleware, ...MessageHandler::middlewareList($middleware));
     }
 
     /**

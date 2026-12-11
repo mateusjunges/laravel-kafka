@@ -64,12 +64,11 @@ public function middleware(): array
 }
 ```
 
-When building a consumer yourself, use the `withMiddleware` method, once for each middleware:
+When building a consumer yourself, use the `withMiddleware` method, which accepts one middleware or a list of them, like `Kafka::consumerMiddleware`. An array is always a list, so give a method of an object as `$object->method(...)`:
 
 ```php
 $consumer = \Junges\Kafka\Facades\Kafka::consumer(['orders'])
-    ->withMiddleware(LogMessages::class)
-    ->withMiddleware(new RequireHeader('tenant'))
+    ->withMiddleware([LogMessages::class, new RequireHeader('tenant')])
     ->withHandler($handler);
 ```
 

@@ -77,8 +77,8 @@ class RetryingCommitterFactory implements CommitterFactory
 }
 
 $consumer = Kafka::consumer(['orders'])
-    ->withManualCommit()
-    ->usingCommitterFactory(new RetryingCommitterFactory)
+    ->withAutoCommit(false)
+    ->withCommitterFactory(new RetryingCommitterFactory)
     ->withHandler(function ($message, $consumer) {
         // ...
         $consumer->commit($message);
