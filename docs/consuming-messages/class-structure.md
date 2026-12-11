@@ -116,7 +116,7 @@ public function middleware(): array
 
 ### Configuring the consumer builder
 
-For any option not covered by the other methods, override the `configure` method. It receives the consumer builder, with every method described in these docs, and doesn't need to return it:
+For any option not covered by the other methods, override the `configure` method. It receives the consumer builder, with every method described in these docs. The builder is changed in place, so the method returns nothing:
 
 ```php
 use Junges\Kafka\Consumers\Builder;
