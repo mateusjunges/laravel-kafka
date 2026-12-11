@@ -162,6 +162,8 @@ php artisan kafka:restart
 
 It now accepts the names of the consumers to restart, or the names of their classes. Every consumer is restarted when none is given, as before.
 
+When you deploy v3, restart the consumers still running v2 with `php artisan kafka:restart`, without arguments, since v2 consumers only listen to the signal sent to every consumer. The signal only reaches them when v3 uses the same cache store as v2, see the cache store note in [connections](#connections).
+
 ### Consumer contracts and handlers
 
 The names of the consumer types were cleaned up:
