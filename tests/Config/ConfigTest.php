@@ -2,16 +2,30 @@
 
 namespace Junges\Kafka\Tests\Config;
 
+use InvalidArgumentException;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Config\Sasl;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use LogicException;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Throwable;
 
 final class ConfigTest extends LaravelKafkaTestCase
 {
+    #[Test]
+    #[TestWith(['maxMessages', 0, 'The consumer can only stop after at least 1 message, [0] given.'])]
+    #[TestWith(['maxMessages', -1, 'The consumer can only stop after at least 1 message, [-1] given.'])]
+    #[TestWith(['maxTime', 0, 'The consumer can only stop after at least 1 second, [0] given.'])]
+    public function it_rejects_limits_below_one(string $argument, int $value, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        new Config(...['broker' => 'broker', 'topics' => ['topic'], $argument => $value]);
+    }
+
     #[Test]
     public function it_returns_default_kafka_configuration(): void
     {

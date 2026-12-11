@@ -336,11 +336,11 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
             new ConsumedMessage('orders', body: ['second'], offset: 1),
         ]);
 
-        $handled = 0;
+        $handled = [];
 
         $consumer = Kafka::consumer(['orders'])
-            ->withHandler(function () use (&$handled) {
-                $handled++;
+            ->withHandler(function (ConsumerMessage $message) use (&$handled) {
+                $handled[] = $message->getBody();
             })
             ->stopAfterMessages(1)
             ->build();
@@ -348,7 +348,7 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
         $consumer->consume();
         $consumer->consume();
 
-        $this->assertSame(2, $handled);
+        $this->assertSame([['first'], ['first']], $handled, 'Faked consumers replay their messages from the first one on each run.');
         $this->assertSame(1, $consumer->consumedMessagesCount());
     }
 

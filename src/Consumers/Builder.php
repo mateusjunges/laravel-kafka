@@ -33,7 +33,7 @@ class Builder
 
     protected ?int $maxMessages = null;
 
-    protected int $maxTime = 0;
+    protected ?int $maxTime = null;
 
     /** @var list<callable> */
     protected array $middlewares;
@@ -216,9 +216,17 @@ class Builder
         return $this;
     }
 
-    /** Stop consuming after the given number of seconds. */
+    /**
+     * Stop consuming after the given number of seconds.
+     *
+     * @throws InvalidArgumentException
+     */
     public function stopAfterSeconds(int $seconds): self
     {
+        if ($seconds < 1) {
+            throw new InvalidArgumentException("The consumer can only stop after at least 1 second, [{$seconds}] given.");
+        }
+
         $this->maxTime = $seconds;
 
         return $this;

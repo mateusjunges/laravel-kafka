@@ -150,6 +150,17 @@ final class ConsumerBuilderTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function it_rejects_a_time_limit_below_one_second(int $seconds): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The consumer can only stop after at least 1 second, [{$seconds}] given.");
+
+        Builder::create(new ConnectionConfig('default', 'broker'))->stopAfterSeconds($seconds);
+    }
+
+    #[Test]
     public function it_can_set_the_dead_letter_queue(): void
     {
         $builder = Builder::create(new ConnectionConfig('default', 'broker'))->subscribe('test')->withDlq('test-topic-dlq');

@@ -12,6 +12,7 @@ use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Tests\Fakes\FakeKafkaConsumer;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Throwable;
 
@@ -51,15 +52,28 @@ final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    public function it_fails_when_the_message_limit_is_below_one(): void
+    #[TestWith(['--max-messages', '0'])]
+    #[TestWith(['--max-messages', '-1'])]
+    #[TestWith(['--max-messages', 'abc'])]
+    #[TestWith(['--max-messages', '2abc'])]
+    #[TestWith(['--max-messages', ''])]
+    #[TestWith(['--max-time', '0'])]
+    #[TestWith(['--max-time', '1.5'])]
+    public function it_fails_when_a_limit_is_not_a_whole_number_of_at_least_one(string $option, string $value): void
     {
         $consumer = $this->fakeConsumerReceiving(1);
 
-        $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class, '--max-messages' => '0'])
-            ->expectsOutputToContain('The consumer can only stop after at least 1 message, [0] given.')
+        $reported = [];
+        $this->app->make(ExceptionHandler::class)->reportable(function (Throwable $exception) use (&$reported) {
+            $reported[] = $exception;
+        });
+
+        $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class, $option => $value])
+            ->expectsOutputToContain("The [{$option}] option must be a whole number of at least 1, [{$value}] given.")
             ->assertFailed();
 
         $this->assertCount(0, $consumer->handled);
+        $this->assertSame([], $reported);
     }
 
     #[Test]

@@ -3,6 +3,7 @@
 namespace Junges\Kafka\Config;
 
 use Closure;
+use InvalidArgumentException;
 use Junges\Kafka\Consumers\MessageHandler;
 use RdKafka\Conf;
 use RdKafka\TopicPartition;
@@ -79,7 +80,7 @@ class Config
         private readonly array $callbacks = [],
         private readonly array $beforeConsumingCallbacks = [],
         private readonly array $afterConsumingCallbacks = [],
-        private readonly int $maxTime = 0,
+        private readonly ?int $maxTime = null,
         private readonly array $partitionAssignment = [],
         private readonly ?Closure $whenStopConsuming = null,
         public readonly int $flushRetries = 10,
@@ -95,7 +96,15 @@ class Config
         private readonly ?Closure $onPartitionsAssigned = null,
         private readonly ?Closure $onPartitionsRevoked = null,
         private readonly ?Closure $offsetResolver = null,
-    ) {}
+    ) {
+        if ($maxMessages !== null && $maxMessages < 1) {
+            throw new InvalidArgumentException("The consumer can only stop after at least 1 message, [{$maxMessages}] given.");
+        }
+
+        if ($maxTime !== null && $maxTime < 1) {
+            throw new InvalidArgumentException("The consumer can only stop after at least 1 second, [{$maxTime}] given.");
+        }
+    }
 
     /**
      * Get the name of the consumer. Consumers without a name are named after the topics
@@ -145,7 +154,7 @@ class Config
         return $this->maxMessages;
     }
 
-    public function getMaxTime(): int
+    public function getMaxTime(): ?int
     {
         return $this->maxTime;
     }

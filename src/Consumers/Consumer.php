@@ -476,8 +476,10 @@ class Consumer implements ConsumerContract
 
     private function configureStopTimer(): Timer
     {
-        $stopTimer = $this->config->getMaxTime() === 0 ? new InfiniteTimer : new Timer;
-        $stopTimer->start($this->config->getMaxTime() * 1000);
+        $maxTime = $this->config->getMaxTime();
+
+        $stopTimer = $maxTime === null ? new InfiniteTimer : new Timer;
+        $stopTimer->start(($maxTime ?? 0) * 1000);
 
         return $stopTimer;
     }
