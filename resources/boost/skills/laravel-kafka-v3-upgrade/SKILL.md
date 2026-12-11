@@ -17,18 +17,18 @@ The complete list of changes, with the code to search for and its replacement, i
 
 ## 2. Find everything the upgrade affects
 
-Search the whole application except `vendor/` and `node_modules/`: `app/`, `routes/`, `config/`, `tests/`, service providers, `.env` files, and deployment files such as Supervisor configurations, Procfiles, Dockerfiles, Docker Compose files, Kubernetes manifests and CI scripts, since they may run `php artisan kafka:consume`. Quote the globs, since some shells expand them otherwise.
+Search the whole application except `vendor/` and `node_modules/`: `app/`, `routes/`, `config/`, `tests/`, service providers, `.env` files, and deployment files such as Supervisor configurations, Procfiles, Dockerfiles, Docker Compose files, Kubernetes manifests and CI scripts, since they may run `php artisan kafka:consume` or `php artisan kafka:restart-consumers`. Quote the globs, since some shells expand them otherwise.
 
 List every usage of the package:
 
 ```bash
-grep -rnE "Junges\\\\Kafka|Kafka::|kafka:consume|config\(['\"]kafka\.|KAFKA_|MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.json' --include='Procfile' --include='Dockerfile*' --include='.env*'
+grep -rnE "Junges\\\\Kafka|Kafka::|kafka:(consume|restart-consumers)|config\(['\"]kafka\.|KAFKA_|MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.json' --include='Procfile' --include='Makefile' --include='Dockerfile*' --include='.env*'
 ```
 
 Then list the usages of APIs that no longer exist, which must all be gone at the end of the upgrade:
 
 ```bash
-grep -rnE "withKafkaKey|withBodyKey|forgetBodyKey|asyncPublish|publishAsync|Kafka::fresh|Kafka::publish\((config|['\"][^'\"]*:[0-9]+)|MessageConsumer|extends +(\\\\?Junges\\\\Kafka\\\\Contracts\\\\)?Consumer\b|CallableConsumer|producerKey\(|withConsumerGroupId|withMaxMessages|withMaxTime|stopAfterLastMessage|stopOnFailure|withCommitBatchSize|withMaxCommitRetries|withSecurityProtocol|with(Error|Log|Stats|Rebalance|OffsetCommit|DrMsg|Consume)Cb|withOAuthBearerTokenRefreshCallback|withPartitionAssignmentCallback|assignPartitionsWithOffsets|withConfigOptions?\(|withDebug(En|Dis)abled|withFlush(Retries|Timeout|Callback)|withTransactionalId|kafka:consume +--|kafka\.(brokers|securityProtocol|sasl|consumer_group_id|consumer_timeout_ms|offset_reset|auto_commit|compression|debug|flush_|partition|sleep_on_error|cache_driver)|KAFKA_(ERROR_SLEEP|PARTITION|MECHANISMS|CACHE_DRIVER)\b|(^|[^_])MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='Procfile' --include='Dockerfile*' --include='.env*'
+grep -rnE "withKafkaKey|withBodyKey|forgetBodyKey|asyncPublish|publishAsync|Kafka::fresh|Kafka::publish\((config|['\"][^'\"]*:[0-9]+)|MessageConsumer|extends +(\\\\?Junges\\\\Kafka\\\\Contracts\\\\)?Consumer\b|CallableConsumer|producerKey\(|withConsumerGroupId|withMaxMessages|withMaxTime|stopAfterLastMessage|stopOnFailure|withCommitBatchSize|withMaxCommitRetries|withSecurityProtocol|with(Error|Log|Stats|Rebalance|OffsetCommit|DrMsg|Consume)Cb|withOAuthBearerTokenRefreshCallback|withPartitionAssignmentCallback|assignPartitionsWithOffsets|withConfigOptions?\(|withDebug(En|Dis)abled|withFlush(Retries|Timeout|Callback)|withTransactionalId|kafka:consume +--|kafka:restart-consumers|kafka\.(brokers|securityProtocol|sasl|consumer_group_id|consumer_timeout_ms|offset_reset|auto_commit|compression|debug|flush_|partition|sleep_on_error|cache_driver)|KAFKA_(ERROR_SLEEP|PARTITION|MECHANISMS|CACHE_DRIVER)\b|(^|[^_])MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='composer.json' --include='*.sh' --include='Procfile' --include='Makefile' --include='Dockerfile*' --include='.env*'
 ```
 
 Summarize the findings for the user, grouped by area: configuration, publishing, consumers, consumer commands and deployment files, custom committers or messages, and tests.
@@ -103,6 +103,7 @@ Apply the changes of [references/changes.md](references/changes.md), area by are
 - Consumers: handler signatures use `Junges\Kafka\Contracts\Consumer` instead of `MessageConsumer`, and the renamed builder methods. Most builder methods did not change, see the reference.
 - Classes extending the removed abstract `Junges\Kafka\Contracts\Consumer`: implement `Junges\Kafka\Contracts\Handler`, whose method is `__invoke()`, or move their code into consumer classes extending `Junges\Kafka\KafkaConsumer`. When the code moves into a consumer class, delete the old class once nothing references it, and ask the user when it is referenced elsewhere.
 - `kafka:consume` invocations: create a consumer class for each one with `php artisan make:kafka-consumer`, move the topics, group, dead letter queue and handler into it, and run it with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in `App\Kafka\Consumers`, or a fully qualified class name for classes in other namespaces. Update the deployment files found in step 2.
+- `kafka:restart-consumers` invocations: replace them with `php artisan kafka:restart`.
 - Custom commands wrapping `Kafka::consumer()`: apply the builder renames, and keep their process monitor entries up to date.
 - Middleware classes: add the `mixed` return type to `__invoke()`.
 - Custom committers, messages, deserializers and serializers: update them to the new contracts.
@@ -123,7 +124,7 @@ Summarize the changes, and list what the user must do when deploying:
 
 - Set `KAFKA_CONSUMER_GROUP_ID` in every environment, or rely on the fallback of step 5, if they chose to keep the previous group.
 - Rename `KAFKA_MECHANISMS`, `MESSAGE_ID_KEY` and `KAFKA_CACHE_DRIVER` in every environment, and remove the environment variables v3 no longer reads.
-- Deploy the updated Supervisor, or other process monitor, configuration, and restart the consumers with `php artisan kafka:restart-consumers`.
+- Deploy the updated Supervisor, or other process monitor, configuration, and restart the consumers with `php artisan kafka:restart`, without arguments, since consumers still running v2 only listen to the signal sent to every consumer.
 - When consumers stop on failed messages, make sure the process monitor keeps restarting them. With Supervisor, a consumer that stops right after starting counts as a failed start, and it gives up after `startretries`, so use a low `startsecs`:
 
   ```ini

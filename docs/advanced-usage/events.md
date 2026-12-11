@@ -64,7 +64,7 @@ Every consumer event has a `consumer` property, the `Junges\Kafka\Contracts\Cons
 | --- | --- |
 | `StopReason::Requested` | It was asked to stop through [`stopConsuming()`](stopping-a-consumer.md). |
 | `StopReason::Signal` | The process received a `SIGTERM`, `SIGINT` or `SIGQUIT` signal, see [graceful shutdown](graceful-shutdown.md). |
-| `StopReason::Restart` | Consumers were asked to restart through the [`kafka:restart-consumers`](running-consumers-in-production.md#restarting-consumers-after-deployments) command. |
+| `StopReason::Restart` | Consumers were asked to restart through the [`kafka:restart`](running-consumers-in-production.md#restarting-consumers-after-deployments) command. |
 | `StopReason::Empty` | There were no messages left in its partitions, with [`stopWhenEmpty()`](stop-consumer-after-last-message.md). |
 | `StopReason::MessageLimit` | It handled the number of messages given to `stopAfterMessages()`. |
 | `StopReason::TimeLimit` | It ran for the number of seconds given to `stopAfterSeconds()`. |

@@ -123,7 +123,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
             groupId: 'group',
             handler: new MessageHandler(function () {
                 usleep(100 * 1000);
-                $this->artisan('kafka:restart-consumers');
+                $this->artisan('kafka:restart');
             }),
             maxMessages: 2,
             restartInterval: 100,

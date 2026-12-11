@@ -11,7 +11,7 @@ enum StopReason: string
     /** The process received a SIGTERM, SIGINT or SIGQUIT signal. */
     case Signal = 'signal';
 
-    /** Consumers were asked to restart, through the "kafka:restart-consumers" command. */
+    /** Consumers were asked to restart, through the "kafka:restart" command. */
     case Restart = 'restart';
 
     /** There were no messages left in the assigned partitions, with stopWhenEmpty(). */

@@ -8,13 +8,13 @@ use Illuminate\Support\InteractsWithTime;
 use Junges\Kafka\Console\Commands\Concerns\ResolvesConsumerClasses;
 use Junges\Kafka\Consumers\Consumer;
 
-class RestartConsumersCommand extends Command
+class RestartCommand extends Command
 {
     use InteractsWithTime;
     use ResolvesConsumerClasses;
 
     /** @var string */
-    protected $signature = 'kafka:restart-consumers
+    protected $signature = 'kafka:restart
             {consumers?* : The names of the consumers to restart, or the names of their classes. Every consumer is restarted when none is given}';
 
     /** @var string */

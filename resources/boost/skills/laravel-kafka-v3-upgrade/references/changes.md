@@ -160,6 +160,10 @@ class OrdersConsumer extends KafkaConsumer
 
 Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The `--max-messages`, `--max-time` and `--stop-when-empty` options are available. Other methods of consumer classes: `connection()`, `tries()` (total attempts including the first, like a job's `$tries`, default 1), `backoff()` (seconds, like a job's backoff), `shouldSkipFailedMessage(Throwable $exception)`, `middleware()`, `failed()`, and `configure(Builder $builder): void` for anything else, which changes the builder in place and returns nothing. Consumer classes are resolved from the container, so their constructor can receive dependencies.
 
+## The kafka:restart command
+
+The `kafka:restart-consumers` command was renamed to `kafka:restart`. Search for it in deployment scripts, CI configurations and `composer.json` scripts, and replace it. It still restarts every consumer when called without arguments.
+
 ## Configuration callbacks
 
 The callbacks are renamed on the consumer builder, with the same signatures, and move to the connection for producers.
