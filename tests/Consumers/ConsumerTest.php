@@ -18,7 +18,7 @@ use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Contracts\Handler;
 use Junges\Kafka\Events\MessageConsumed;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Events\MessageSkipped;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Exceptions\ContextAwareException;
@@ -762,7 +762,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer = new Consumer($config, new JsonDeserializer);
         $consumer->consume();
 
-        Event::assertDispatched(MessageSentToDLQ::class, function (MessageSentToDLQ $e) {
+        Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) {
             return $e->throwable instanceof RuntimeException;
         });
     }
@@ -817,7 +817,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer = new Consumer($config, new JsonDeserializer);
         $consumer->consume();
 
-        Event::assertDispatched(MessageSentToDLQ::class, function (MessageSentToDLQ $e) {
+        Event::assertDispatched(MessageSentToDlq::class, function (MessageSentToDlq $e) {
             return $e->throwable instanceof ContextAwareException;
         });
     }
@@ -1182,7 +1182,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer = new Consumer($this->configForFailingHandler(maxMessages: 1, dlq: 'test-topic-dlq'), new JsonDeserializer);
         $consumer->consume();
 
-        Event::assertDispatched(MessageSentToDLQ::class);
+        Event::assertDispatched(MessageSentToDlq::class);
     }
 
     #[Test]
@@ -1258,7 +1258,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
         $consumer->consume();
 
         $this->assertSame(3, $this->failingHandler->attempts);
-        Event::assertDispatchedTimes(MessageSentToDLQ::class, 1);
+        Event::assertDispatchedTimes(MessageSentToDlq::class, 1);
     }
 
     #[Test]

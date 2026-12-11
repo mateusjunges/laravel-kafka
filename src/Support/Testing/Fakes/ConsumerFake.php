@@ -12,8 +12,8 @@ use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
-use Junges\Kafka\Events\MessageSentToDLQ;
-use Junges\Kafka\Events\StartedConsumingMessage;
+use Junges\Kafka\Events\ConsumingMessage;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\MessageCounter;
 use RdKafka\Message;
 use Throwable;
@@ -180,7 +180,7 @@ class ConsumerFake implements Consumer
 
         $this->messageCounter->add();
 
-        $this->dispatcher->dispatch(new StartedConsumingMessage($message, $this));
+        $this->dispatcher->dispatch(new ConsumingMessage($message, $this));
 
         $this->processMessage($message);
 
@@ -207,7 +207,7 @@ class ConsumerFake implements Consumer
         $body = $message->getBody();
         $key = $message->getKey();
 
-        $this->dispatcher->dispatch(new MessageSentToDLQ(
+        $this->dispatcher->dispatch(new MessageSentToDlq(
             $message,
             $throwable,
             $this->config->getDlq(),

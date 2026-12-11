@@ -33,7 +33,7 @@ Every event about a single message has a `getMessageIdentifier()` method, return
 | `MessagePublished` | A message was queued on the producer. It is delivered in the background, so this does not mean Kafka received it. | `message`, the published `ProducerMessage`, with its serialized body, and `connection`. |
 | `MessageDelivered` | Kafka acknowledged a queued message. | `topic`, `partition`, `offset`, `key`, `messageIdentifier` and `connection`. |
 | `MessageDeliveryFailed` | A queued message could not be delivered, for instance because its topic does not exist or it was not acknowledged within `message.timeout.ms`. | `topic`, `partition`, `key`, `payload`, `headers`, `errorCode`, `error`, `messageIdentifier` and `connection`. |
-| `CouldNotPublishMessage` | Flushing the producer failed, after its retries, or a message published with `publishSync` or sent to a dead letter queue was not delivered. The exception is also thrown, or reported when the flush happens as the application terminates. | `errorCode`, `message`, `throwable` and `connection`. |
+| `PublishingFailed` | Flushing the producer failed, after its retries, or a message published with `publishSync` or sent to a dead letter queue was not delivered. The exception is also thrown, or reported when the flush happens as the application terminates. | `errorCode`, `message`, `throwable` and `connection`. |
 
 The `connection` of the producer events is the name of the connection the message was published on, as configured in `config/kafka.php`, so listeners can tell the clusters of an application apart, or publish a message again on the same one.
 
@@ -48,15 +48,15 @@ Every consumer event has a `consumer` property, the `Junges\Kafka\Contracts\Cons
 | `ConsumerStarting` | The consumer starts consuming, before it connects to Kafka. | |
 | `PartitionsAssigned` | Partitions were assigned to the consumer, on a consumer group rebalance. | `partitions`, a list of `RdKafka\TopicPartition`. |
 | `PartitionsRevoked` | Partitions were revoked from the consumer, on a consumer group rebalance. | `partitions`, a list of `RdKafka\TopicPartition`. |
-| `StartedConsumingMessage` | A message was received, before it is deserialized and handled. | `message`, the received `ConsumerMessage`, with its raw body. |
+| `ConsumingMessage` | A message was received, before it is deserialized and handled. | `message`, the received `ConsumerMessage`, with its raw body. |
 | `MessageConsumed` | The handler processed a message. | `message`, the `ConsumerMessage` the handler received, with its attempt number. |
 | `RetryingMessage` | The handler failed and the message will be [retried](../consuming-messages/handling-failed-messages.md#retrying-failed-messages), after the backoff. | `message`, with the number of the attempt that failed, and `throwable`. |
 | `MessageFailed` | A message is handled as failed, once its retries are used, before it is sent to the dead letter queue, skipped, or stops the consumer. | `message`, the `ConsumerMessage` the handler last received, and `throwable`. A message that can't be deserialized fails right away, and has its raw body. |
-| `MessageSentToDLQ` | A failed message was sent to the dead letter queue. | `message`, the consumed `ConsumerMessage`, `throwable`, `topic`, the dead letter queue, and `payload`, `key` and `headers`, as published to the dead letter queue. |
+| `MessageSentToDlq` | A failed message was sent to the dead letter queue. | `message`, the consumed `ConsumerMessage`, `throwable`, `topic`, the dead letter queue, and `payload`, `key` and `headers`, as published to the dead letter queue. |
 | `MessageSkipped` | A failed message was skipped, because the consumer [skips failed messages](../consuming-messages/handling-failed-messages.md#skipping-failed-messages) and has no dead letter queue. | `message`, the `ConsumerMessage` the handler last received, and `throwable`. |
 | `OffsetsCommitted` | Offsets were committed, either in the background with auto commit, or through `commit()` and `commitAsync()`. | `partitions`, a list of `RdKafka\TopicPartition` holding the committed offsets. |
 | `OffsetCommitFailed` | Offsets could not be committed. | `partitions`, `errorCode` and `error`. |
-| `ConsumerStopped` | The consumer stopped consuming and left its consumer group. | `reason`, a `Junges\Kafka\Consumers\StopReason`, and `exception`, the exception that stopped the consumer, if any. |
+| `ConsumerStopped` | The consumer stopped consuming and left its consumer group. | `reason`, a `Junges\Kafka\Consumers\StopReason`, and `throwable`, the exception that stopped the consumer, if any. |
 
 `ConsumerStopped` is dispatched whether the consumer stopped normally or because of an exception, which `consume()` throws right after the event. Its `reason` tells why the consumer stopped:
 

@@ -55,17 +55,17 @@ Only the topic name and the body of the messages are usually relevant. The parti
 
 ### Failed messages
 
-Faked consumers handle failed messages like real ones: they are [retried](../consuming-messages/handling-failed-messages.md), with the attempt number available through `getAttempts()`, the failure callback is called, and the message is then sent to the dead letter queue, skipped, or stops the consumer with a `Junges\Kafka\Exceptions\ConsumerException`. Instead of publishing messages to the dead letter queue, faked consumers only dispatch the `MessageSentToDLQ` event, so you can assert that a message was sent to it:
+Faked consumers handle failed messages like real ones: they are [retried](../consuming-messages/handling-failed-messages.md), with the attempt number available through `getAttempts()`, the failure callback is called, and the message is then sent to the dead letter queue, skipped, or stops the consumer with a `Junges\Kafka\Exceptions\ConsumerException`. Instead of publishing messages to the dead letter queue, faked consumers only dispatch the `MessageSentToDlq` event, so you can assert that a message was sent to it:
 
 ```php
 use Illuminate\Support\Facades\Event;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 
-Event::fake([MessageSentToDLQ::class]);
+Event::fake([MessageSentToDlq::class]);
 
 Kafka::consumerFor(OrdersConsumer::class)->build()->consume();
 
-Event::assertDispatched(MessageSentToDLQ::class);
+Event::assertDispatched(MessageSentToDlq::class);
 ```
 
 ### Testing consumer classes

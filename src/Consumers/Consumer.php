@@ -21,13 +21,13 @@ use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
+use Junges\Kafka\Events\ConsumingMessage;
 use Junges\Kafka\Events\KafkaErrorOccurred;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Events\OffsetCommitFailed;
 use Junges\Kafka\Events\OffsetsCommitted;
 use Junges\Kafka\Events\PartitionsAssigned;
 use Junges\Kafka\Events\PartitionsRevoked;
-use Junges\Kafka\Events\StartedConsumingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
@@ -606,7 +606,7 @@ class Consumer implements ConsumerContract
 
         // Here we will dispatch an event to inform possible interested listeners that a message
         // was received and will be consumed as soon as a consumer is available to process it.
-        $this->dispatcher->dispatch(new StartedConsumingMessage($consumerMessage, $this));
+        $this->dispatcher->dispatch(new ConsumingMessage($consumerMessage, $this));
 
         try {
             $deserializedMessage = $this->deserializer->deserialize($consumerMessage);
@@ -716,7 +716,7 @@ class Consumer implements ConsumerContract
 
         $this->deadLetterQueueProducer->produceSync($deadLetter);
 
-        $this->dispatcher->dispatch(new MessageSentToDLQ(
+        $this->dispatcher->dispatch(new MessageSentToDlq(
             $consumerMessage,
             $throwable,
             $this->config->getDlq(),

@@ -12,11 +12,11 @@ use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Events\ConsumerStopped;
+use Junges\Kafka\Events\ConsumingMessage;
 use Junges\Kafka\Events\MessageConsumed;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Events\MessageSkipped;
 use Junges\Kafka\Events\RetryingMessage;
-use Junges\Kafka\Events\StartedConsumingMessage;
 use Junges\Kafka\KafkaConsumer;
 use Symfony\Component\Console\Command\Command as SymfonyCommand;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -120,14 +120,14 @@ class ConsumerCommand extends Command
             });
         };
 
-        $listen(StartedConsumingMessage::class, function (StartedConsumingMessage $event): void {
+        $listen(ConsumingMessage::class, function (ConsumingMessage $event): void {
             $this->currentMessage = $event->message;
             $this->currentMessageStartedAt = microtime(true);
         });
 
         $listen(RetryingMessage::class, fn (RetryingMessage $event) => $this->writeMessageStatus($event->message, 'RETRY', 'yellow'));
         $listen(MessageConsumed::class, fn (MessageConsumed $event) => $this->writeMessageStatus($event->message, 'DONE', 'green', finished: true));
-        $listen(MessageSentToDLQ::class, fn (MessageSentToDLQ $event) => $this->writeMessageStatus($event->message, 'DLQ', 'yellow', finished: true));
+        $listen(MessageSentToDlq::class, fn (MessageSentToDlq $event) => $this->writeMessageStatus($event->message, 'DLQ', 'yellow', finished: true));
         $listen(MessageSkipped::class, fn (MessageSkipped $event) => $this->writeMessageStatus($event->message, 'SKIPPED', 'yellow', finished: true));
 
         $listen(ConsumerStopped::class, function (ConsumerStopped $event): void {

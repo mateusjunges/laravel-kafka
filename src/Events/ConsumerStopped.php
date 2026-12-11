@@ -15,6 +15,6 @@ final readonly class ConsumerStopped
     public function __construct(
         public Consumer $consumer,
         public StopReason $reason,
-        public ?Throwable $exception = null,
+        public ?Throwable $throwable = null,
     ) {}
 }

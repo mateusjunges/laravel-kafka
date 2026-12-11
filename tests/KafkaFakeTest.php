@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 use Junges\Kafka\Connection;
 use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
-use Junges\Kafka\Events\MessageSentToDLQ;
+use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Message\Message;
@@ -387,7 +387,7 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
     #[Test]
     public function a_message_keeps_its_id_through_retries_and_the_dead_letter_queue(): void
     {
-        Event::fake([MessageSentToDLQ::class]);
+        Event::fake([MessageSentToDlq::class]);
         Kafka::fake();
         Kafka::shouldReceiveMessages(new ConsumedMessage('orders', body: ['fails']));
 
@@ -406,7 +406,7 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
 
         $this->assertCount(2, $identifiers);
         $this->assertSame($identifiers[0], $identifiers[1]);
-        Event::assertDispatched(MessageSentToDLQ::class, fn (MessageSentToDLQ $event) => $event->getMessageIdentifier() === $identifiers[0]);
+        Event::assertDispatched(MessageSentToDlq::class, fn (MessageSentToDlq $event) => $event->getMessageIdentifier() === $identifiers[0]);
     }
 
     #[Test]

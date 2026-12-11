@@ -19,7 +19,7 @@ Changes that affect fewer applications:
 - Auto commit no longer commits every message synchronously, and custom committers only handle manual commits, see [committers](#committers).
 - Middleware classes must declare a return type, see [middlewares](#middlewares).
 - Faked consumers handle failed messages like real ones, see [testing](#testing).
-- The `MessageSentToDLQ` event has new properties, and consumer events receive the consumer, see [events](#events).
+- Three events were renamed, the `MessageSentToDlq` event has new properties, and consumer events receive the consumer, see [events](#events).
 
 ### Upgrading with an AI agent
 
@@ -266,14 +266,24 @@ The following classes and methods were removed, as they were no longer used or w
 
 ### Events
 
-The `Junges\Kafka\Events\MessageSentToDLQ` event now describes both the consumed message and the one published to the dead letter queue:
+Three events were renamed, so their names follow the same conventions as the other events and methods of the package:
+
+| v2.x | v3.0 |
+| --- | --- |
+| `Junges\Kafka\Events\MessageSentToDLQ` | `Junges\Kafka\Events\MessageSentToDlq`, like the `withDlq()` method. |
+| `Junges\Kafka\Events\StartedConsumingMessage` | `Junges\Kafka\Events\ConsumingMessage`, like `PublishingMessage`. |
+| `Junges\Kafka\Events\CouldNotPublishMessage` | `Junges\Kafka\Events\PublishingFailed`, so it no longer shares its name with the `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, which keeps its name. |
+
+Replace every use of `MessageSentToDLQ`, even though PHP class names ignore case: listeners registered for `MessageSentToDLQ` raise no error, but they are never called, as Laravel matches listeners by the exact class name. On case sensitive filesystems, the old name also fails to autoload.
+
+The `Junges\Kafka\Events\MessageSentToDlq` event now describes both the consumed message and the one published to the dead letter queue:
 
 - Its new `message` property holds the consumed `ConsumerMessage`, with its topic, partition and offset, its new `topic` property holds the dead letter queue topic, and its new `consumer` property holds the consumer.
 - Its `headers` property now holds the headers published to the dead letter queue, which include the `kafka_throwable_*` headers describing the exception, instead of the headers of the consumed message. Those are available through `$event->message->getHeaders()`.
 - Its `messageIdentifier` property was removed. Use the `getMessageIdentifier()` method, which now always returns a string.
 - Its `throwable` property is no longer nullable.
 
-The `StartedConsumingMessage`, `MessageConsumed` and `MessageSkipped` events have a new `consumer` property, the `Junges\Kafka\Contracts\Consumer` that dispatched them, which their constructor requires. This only affects code creating these events, such as tests dispatching them.
+The `ConsumingMessage`, `MessageConsumed` and `MessageSkipped` events have a new `consumer` property, the `Junges\Kafka\Contracts\Consumer` that dispatched them, which their constructor requires. This only affects code creating these events, such as tests dispatching them.
 
 Many events were added, among them `MessageFailed`, dispatched for every failed message whatever happens to it next, `RetryingMessage`, `ConsumerStarting` and `ConsumerStopped`, `PartitionsAssigned` and `PartitionsRevoked`, and `MessageDelivered`. See [events](/advanced-usage/events).
 
@@ -289,7 +299,7 @@ The `Junges\Kafka\Contracts\Consumer` contract has new `pause()`, `resume()`, `g
 
 ### Testing
 
-Faked consumers now handle failed messages like real ones: they retry them, call the failure callback, and send them to the dead letter queue, which only dispatches the `MessageSentToDLQ` event, skip them, or stop. A test with a failing handler and no dead letter queue now gets a `Junges\Kafka\Exceptions\ConsumerException`, with the exception thrown by the handler available through `getPrevious()`, instead of that exception itself. Faked consumers also dispatch the `StartedConsumingMessage` and `MessageConsumed` events, and run the `beforeConsuming()` and `afterConsuming()` callbacks. Like real consumers, they give a message without an id a new one, so `getMessageIdentifier()` no longer throws `MessageIdNotSet` in handlers. A test comparing the handled message with the one given to `shouldReceiveMessages()` must ignore that header.
+Faked consumers now handle failed messages like real ones: they retry them, call the failure callback, and send them to the dead letter queue, which only dispatches the `MessageSentToDlq` event, skip them, or stop. A test with a failing handler and no dead letter queue now gets a `Junges\Kafka\Exceptions\ConsumerException`, with the exception thrown by the handler available through `getPrevious()`, instead of that exception itself. Faked consumers also dispatch the `ConsumingMessage` and `MessageConsumed` events, and run the `beforeConsuming()` and `afterConsuming()` callbacks. Like real consumers, they give a message without an id a new one, so `getMessageIdentifier()` no longer throws `MessageIdNotSet` in handlers. A test comparing the handled message with the one given to `shouldReceiveMessages()` must ignore that header.
 
 The assertions of `Kafka::fake()` now accept a callback in place of the expected message, as in `Kafka::assertPublishedOn('orders', fn ($message) => ...)`, and their `$expectedMessage` parameter was renamed to `$expected`, which affects calls using named arguments. When both an expected message and a callback are given, a published message must now match both: previously, the expected message was ignored when a callback was given. The new `assertNotPublished()` and `assertNothingPublishedOn()` assertions were added, and all the constructor arguments of `ConsumedMessage` except the topic and the body now have defaults.
 

@@ -108,7 +108,7 @@ final class ConsumerConfigurationTest extends LaravelKafkaTestCase
             $this->fail('The consumer should stop when a message fails.');
         } catch (ConsumerException $exception) {
             Event::assertDispatched(MessageFailed::class, fn (MessageFailed $event) => $event->consumer === $consumer);
-            Event::assertDispatched(ConsumerStopped::class, fn (ConsumerStopped $event) => $event->reason === StopReason::Failed && $event->exception === $exception);
+            Event::assertDispatched(ConsumerStopped::class, fn (ConsumerStopped $event) => $event->reason === StopReason::Failed && $event->throwable === $exception);
         }
     }
 }
