@@ -36,9 +36,9 @@ final class FakeKafkaConsumer extends KafkaConsumer
         return $this->options['group'] ?? null;
     }
 
-    public function retries(): int
+    public function tries(): int
     {
-        return $this->options['retries'] ?? 0;
+        return $this->options['tries'] ?? parent::tries();
     }
 
     public function backoff(): int|array
@@ -80,6 +80,8 @@ final class FakeKafkaConsumer extends KafkaConsumer
     {
         $this->configured = true;
 
-        return $builder->withOption('max.poll.interval.ms', 600000);
+        $builder->withOption('max.poll.interval.ms', 600000);
+
+        return isset($this->options['configure']) ? $this->options['configure']($builder) : $builder;
     }
 }

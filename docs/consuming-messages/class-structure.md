@@ -32,14 +32,14 @@ class OrdersConsumer extends KafkaConsumer
         return 'orders';
     }
 
-    public function retries(): int
+    public function tries(): int
     {
         return 3;
     }
 
     public function backoff(): int
     {
-        return 1000;
+        return 5;
     }
 
     public function dlq(): string|true|null
@@ -69,8 +69,8 @@ Only `topics` and `handle` are required. The other methods have defaults, and ca
 | `topics()` | The topics to consume. |
 | `connection()` | The [connection](../advanced-usage/connections.md) to consume from. Defaults to `null`, which uses the default connection. |
 | `group()` | The consumer group. Defaults to `null`, which uses the group of the connection. |
-| `retries()` | How many times a failed message is retried before it is handled as failed. Defaults to `0`. See [handling failed messages](handling-failed-messages.md). |
-| `backoff()` | How long to wait before each retry, in milliseconds. It can also return an array, to wait for a different time before each retry, like `[1000, 5000, 10000]`. Defaults to `0`. |
+| `tries()` | How many times a message may be handled before it is handled as failed, including the first attempt, like the `$tries` of a queued job. Defaults to `1`, which does not retry failed messages. Unlike a job, it must be at least `1`, as a message retried forever would block its partition. See [handling failed messages](handling-failed-messages.md). |
+| `backoff()` | How many seconds to wait before retrying a failed message, like the `backoff` of a queued job. It can also return an array, to wait for a different time before each retry, like `[1, 5, 10]`. Defaults to `0`. Unlike a job, which is released back to the queue, the consumer waits and consumes nothing else meanwhile, so keep the total wait [below the poll interval](handling-failed-messages.md#retrying-failed-messages). |
 | `dlq()` | The dead letter queue topic. When it returns `true`, the name of the first topic followed by `-dlq` is used. Defaults to `null`, which disables the dead letter queue. |
 | `skipFailedMessages()` | Whether failed messages are skipped when there is no dead letter queue, instead of stopping the consumer. Defaults to `false`. |
 

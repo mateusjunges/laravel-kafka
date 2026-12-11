@@ -145,7 +145,7 @@ class OrdersConsumer extends KafkaConsumer
 }
 ```
 
-Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The `--max-messages`, `--max-time` and `--stop-when-empty` options are available. Other methods of consumer classes: `connection()`, `retries()`, `backoff()`, `skipFailedMessages()`, `middleware()`, `failed()`, and `configure(Builder $builder)` for anything else. Consumer classes are resolved from the container, so their constructor can receive dependencies.
+Then replace `php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq` with `php artisan kafka:consume OrdersConsumer`. The argument is the class name in the `App\Kafka\Consumers` namespace, or a fully qualified class name, such as `"Domain\Orders\OrdersConsumer"`, for classes elsewhere. The `--max-messages`, `--max-time` and `--stop-when-empty` options are available. Other methods of consumer classes: `connection()`, `tries()` (total attempts including the first, like a job's `$tries`, default 1), `backoff()` (seconds, like a job's backoff), `skipFailedMessages()`, `middleware()`, `failed()`, and `configure(Builder $builder)` for anything else. Consumer classes are resolved from the container, so their constructor can receive dependencies.
 
 ## Configuration callbacks
 
@@ -186,7 +186,7 @@ Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commi
 | Custom loggers bound to `Junges\Kafka\Contracts\Logger` | Removed, along with `Junges\Kafka\Logger`, which wrote consumer errors to the standard output as JSON. Remove the binding. Failed messages are reported through the Laravel exception handler, with the topic, partition and offset in the `kafka` log context, and retries dispatch `RetryingMessage`. To redact or log failures, use the exception handler or listen to `MessageFailed` and `RetryingMessage`. |
 | `CouldNotPublishMessage::getKafkaErrorCode()` | `getCode()` |
 | `$message->setTopicName($topic)` | `$message->onTopic($topic)` |
-| `Junges\Kafka\Handlers\RetryableHandler` and retry strategies | `retryFailedMessages()` on the builder, or `retries()` and `backoff()` on consumer classes. |
+| `Junges\Kafka\Handlers\RetryableHandler` and retry strategies | `retryFailedMessages()` on the builder, or `tries()` and `backoff()` (in seconds) on consumer classes. As `tries()` counts the first attempt, N retries become `tries()` returning N + 1, and a backoff in milliseconds is divided by 1000. |
 
 ## Events
 

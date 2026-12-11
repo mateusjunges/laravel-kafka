@@ -255,7 +255,7 @@ The `Junges\Kafka\Commit\SeekToCurrentErrorCommitter` class, deprecated in v2.12
 
 The following classes and methods were removed, as they were no longer used or were superseded:
 
-- `Junges\Kafka\Handlers\RetryableHandler`, `Junges\Kafka\Handlers\RetryStrategies\DefaultRetryStrategy` and the `Junges\Kafka\Contracts\RetryStrategy` contract. Use `retryFailedMessages()` on the consumer builder, or the `retries()` and `backoff()` methods of consumer classes, see [handling failed messages](/consuming-messages/handling-failed-messages).
+- `Junges\Kafka\Handlers\RetryableHandler`, `Junges\Kafka\Handlers\RetryStrategies\DefaultRetryStrategy` and the `Junges\Kafka\Contracts\RetryStrategy` contract. Use `retryFailedMessages()` on the consumer builder, or the `tries()` and `backoff()` methods of consumer classes, see [handling failed messages](/consuming-messages/handling-failed-messages).
 - `Junges\Kafka\Retryable`, the `Junges\Kafka\Contracts\Sleeper` contract and `Junges\Kafka\Commit\NativeSleeper`.
 - `CouldNotPublishMessage::getKafkaErrorCode()` and `CouldNotPublishMessage::flushError()`. The librdkafka error code is available through `getCode()`.
 - `AbstractMessage::setTopicName()`. Use `onTopic()` on messages you publish.

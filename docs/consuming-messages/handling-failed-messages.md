@@ -85,6 +85,8 @@ function (ConsumerMessage $message, Consumer $consumer) {
 }
 ```
 
+[Consumer classes](class-structure.md) set the same with their `tries` and `backoff` methods, which follow the conventions of queued jobs: `tries` is the total number of attempts, including the first one, and `backoff` is in seconds. A consumer class returning `3` from `tries` and `5` from `backoff` is the same as `retryFailedMessages(2, backoffInMs: 5000)`. For a backoff shorter than a second, or to retry only some exceptions with the `when` argument described below, call `retryFailedMessages` from the `configure` method of the class instead. It replaces what `tries` and `backoff` return, and takes the number of retries rather than tries.
+
 Once all retries are used, the message is handled as failed: the [failure callback](#being-notified-of-failed-messages) is called, and the message is sent to the dead letter queue, stops the consumer, or is skipped, depending on the configuration. Retries also end early when the consumer is asked to stop, for instance by a termination signal.
 
 Some failures will never succeed no matter how many times the handler is called, such as a validation error or a database constraint violation. To retry only some of them, pass a closure to the `when` argument. It receives the exception thrown by the handler, and the message is retried only when the closure returns `true`:

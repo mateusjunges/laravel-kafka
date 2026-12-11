@@ -101,7 +101,7 @@ final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
     #[Test]
     public function it_writes_the_retries_and_the_outcome_of_failed_messages(): void
     {
-        $this->fakeConsumerReceiving(1, new FakeKafkaConsumer(['failingOffsets' => [0], 'retries' => 1, 'skipFailedMessages' => true]));
+        $this->fakeConsumerReceiving(1, new FakeKafkaConsumer(['failingOffsets' => [0], 'tries' => 2, 'skipFailedMessages' => true]));
 
         $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class])
             ->expectsOutputToContain('RETRY')

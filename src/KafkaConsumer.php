@@ -2,6 +2,7 @@
 
 namespace Junges\Kafka;
 
+use InvalidArgumentException;
 use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
@@ -53,15 +54,19 @@ abstract class KafkaConsumer
         return null;
     }
 
-    /** Get how many times a failed message is retried before it is handled as failed. */
-    public function retries(): int
+    /**
+     * Get how many times a message may be handled before it is handled as failed, including the first attempt,
+     * like the $tries of a queued job. Unlike a job, it must be at least 1, as a message that is retried forever
+     * blocks its partition. The attempt number is available through the getAttempts() method of the message.
+     */
+    public function tries(): int
     {
-        return 0;
+        return 1;
     }
 
     /**
-     * Get how long to wait before each retry, in milliseconds. An array sets the time to wait before each
-     * retry in order, like [1000, 5000, 10000], and its last value is used for the remaining retries.
+     * Get how many seconds to wait before retrying a failed message, like the backoff of a queued job. An array sets
+     * the time to wait before each retry in order, like [1, 5, 10], and its last value is used for the other retries.
      *
      * @return int|list<int>
      */
@@ -106,7 +111,7 @@ abstract class KafkaConsumer
             ->withName($this->name())
             ->withHandler($this->handle(...))
             ->onMessageFailed($this->failed(...))
-            ->retryFailedMessages($this->retries(), $this->backoff())
+            ->retryFailedMessages($this->failedMessageRetries(), $this->backoffInMilliseconds())
             ->skipFailedMessages($this->skipFailedMessages());
 
         foreach ($this->middleware() as $middleware) {
@@ -120,5 +125,31 @@ abstract class KafkaConsumer
         }
 
         return $this->configure($builder);
+    }
+
+    /** @throws InvalidArgumentException */
+    private function failedMessageRetries(): int
+    {
+        $tries = $this->tries();
+
+        if ($tries < 1) {
+            throw new InvalidArgumentException('The ['.static::class."] consumer must try each message at least once, [{$tries}] given. Messages can't be retried forever, as they block their partition.");
+        }
+
+        return $tries - 1;
+    }
+
+    /** @return int|list<int> */
+    private function backoffInMilliseconds(): int|array
+    {
+        $backoff = $this->backoff();
+
+        foreach ((array) $backoff as $seconds) {
+            if (! is_int($seconds) || $seconds < 0) {
+                throw new InvalidArgumentException('The backoff of the ['.static::class.'] consumer must be made of non negative whole numbers of seconds, ['.var_export($seconds, true).'] given.');
+            }
+        }
+
+        return is_array($backoff) ? array_map(fn (int $seconds) => $seconds * 1000, $backoff) : $backoff * 1000;
     }
 }
