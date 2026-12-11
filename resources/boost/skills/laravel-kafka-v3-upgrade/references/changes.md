@@ -17,8 +17,7 @@ The file now defines named connections. Move each value the application customiz
 | `auto_commit` (`true`) | `connections.default.consumer.auto_commit`. When `false`, consumers commit manually, like `withAutoCommit(false)`: the handler must call `$consumer->commit($message)`. |
 | `compression` (`snappy`) | `connections.default.producer.options` with the `compression.codec` option |
 | `flush_timeout_in_ms` (`1000`), `flush_retries` (`10`), `flush_retry_sleep_in_ms` (`100`) | `connections.default.producer.flush_timeout_ms`, `.flush_retries`, `.flush_retry_sleep_ms` |
-| `debug` (`false`) | `connections.default.options` with the `debug` option set to `all`. To keep `KAFKA_DEBUG` working: `'options' => env('KAFKA_DEBUG', false) ? ['debug' => 'all'] : []`. |
-| `partition`, `sleep_on_error` | Removed, they were never used. Remove `KAFKA_PARTITION` and `KAFKA_ERROR_SLEEP` from the `.env` and deployment files. |
+| `debug`, `partition`, `sleep_on_error` | Removed, they were never used: v2 never read `KAFKA_DEBUG`, `KAFKA_PARTITION` or `KAFKA_ERROR_SLEEP`. Remove them from the `.env` and deployment files. Don't turn `KAFKA_DEBUG` into the librdkafka `debug` option, since that would enable debug logging the application never had. |
 | `cache_driver` (`KAFKA_CACHE_DRIVER`, then `CACHE_DRIVER`, then `CACHE_STORE`, then `database`) | `cache_store`, at the top level of the file. It reads `KAFKA_CACHE_STORE`, and defaults to the default cache store of the application. |
 | `message_id_key` (`laravel-kafka::message-id`) | Unchanged, at the top level of the file. |
 

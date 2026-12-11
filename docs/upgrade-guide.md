@@ -52,8 +52,7 @@ php artisan vendor:publish --tag=laravel-kafka-config --force
 | `flush_timeout_in_ms` | `connections.default.producer.flush_timeout_ms` |
 | `flush_retries` | `connections.default.producer.flush_retries` |
 | `flush_retry_sleep_in_ms` | `connections.default.producer.flush_retry_sleep_ms` |
-| `debug` | Removed, along with `KAFKA_DEBUG`. Set the librdkafka `debug` option in `connections.default.options` instead, such as `'debug' => 'all'`. To keep `KAFKA_DEBUG` working, use `'options' => env('KAFKA_DEBUG', false) ? ['debug' => 'all'] : []`. |
-| `partition`, `sleep_on_error` | Removed, they were not used. |
+| `debug`, `partition`, `sleep_on_error` | Removed, they were not used. To enable librdkafka debug logging, set its `debug` option in `connections.default.options`, such as `'debug' => 'all'`. |
 | `cache_driver` | `cache_store`, which defaults to the default cache store of your application. |
 
 The default consumer group is now named after your application, the slug of `APP_NAME`, instead of `group`, so applications consuming from the same cluster don't share a group by accident. **If your consumers relied on the default group, set `KAFKA_CONSUMER_GROUP_ID=group` before upgrading**: a consumer in a new group has no committed offsets, so depending on `auto.offset.reset`, it would consume the topics again from the beginning, or skip the messages published while it was being deployed.
