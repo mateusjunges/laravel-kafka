@@ -76,7 +76,7 @@ To restart only some consumers, pass their names. [Consumer classes](../consumin
 php artisan kafka:restart-consumers OrdersConsumer PaymentsConsumer
 ```
 
-The command stores the restart time in the cache, and consumers check it every second. All consumers must share the cache store defined by the `cache_driver` key of the `config/kafka.php` file, which defaults to your application's cache store, so it can't be a store local to each server, such as `file` or `array`, when consumers run on several servers.
+The command stores the restart time in the cache, and consumers check it every second. All consumers must share the cache store defined by the `cache_store` key of the `config/kafka.php` file, or the `KAFKA_CACHE_STORE` environment variable, which defaults to the default cache store of your application, so it can't be a store local to each server, such as `file` or `array`, when consumers run on several servers.
 
 ## Limiting memory usage
 

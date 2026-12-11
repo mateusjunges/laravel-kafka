@@ -69,7 +69,7 @@ Kafka::connection('analytics')->consumer(['page-views'])
 | `producer.flush_retry_sleep_ms` | How long to wait between flush retries. |
 | `producer.transaction_timeout_ms` | How long to wait for Kafka when initializing, committing or aborting a transaction. Defaults to 30 seconds. |
 | `consumer.group_id` | The default consumer group id. |
-| `consumer.auto_commit` | Whether consumers commit offsets automatically after handling each message. |
+| `consumer.auto_commit` | Whether offsets are committed automatically. The offset of each message is stored once it is handled, and librdkafka commits the stored offsets in the background. |
 | `consumer.timeout_ms` | How long the consumer waits for a message before polling again. |
 | `consumer.options` | librdkafka options applied only to consumers. |
 | `consumer.deserializer` | The class deserializing the consumed messages, resolved from the service container. Defaults to the `MessageDeserializer` binding, the JSON deserializer. |

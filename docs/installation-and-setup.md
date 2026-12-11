@@ -46,7 +46,7 @@ return [
              | and SASL_PLAINTEXT otherwise.
              */
             'sasl' => [
-                'mechanism' => env('KAFKA_MECHANISMS', 'PLAIN'),
+                'mechanism' => env('KAFKA_MECHANISM', 'PLAIN'),
                 'username' => env('KAFKA_USERNAME'),
                 'password' => env('KAFKA_PASSWORD'),
             ],
@@ -97,7 +97,8 @@ return [
                 'group_id' => env('KAFKA_CONSUMER_GROUP_ID', Illuminate\Support\Str::slug(env('APP_NAME', 'laravel'))),
 
                 /*
-                 | Whether the consumer commits offsets automatically after handling each message.
+                 | Whether offsets are committed automatically. The offset of each message is stored once it is handled,
+                 | and librdkafka commits the stored offsets in the background, every auto.commit.interval.ms.
                  */
                 'auto_commit' => env('KAFKA_AUTO_COMMIT', true),
 
@@ -126,12 +127,13 @@ return [
 
     /*
      | The cache store used to signal consumers to restart when running "php artisan kafka:restart-consumers".
+     | When null, the default cache store of the application is used.
      */
-    'cache_driver' => env('KAFKA_CACHE_DRIVER', env('CACHE_DRIVER', env('CACHE_STORE', 'database'))),
+    'cache_store' => env('KAFKA_CACHE_STORE') ?: null,
 
     /*
      | The header used to store the message id.
      */
-    'message_id_key' => env('MESSAGE_ID_KEY', 'laravel-kafka::message-id'),
+    'message_id_key' => env('KAFKA_MESSAGE_ID_KEY', 'laravel-kafka::message-id'),
 ];
 ```

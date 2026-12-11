@@ -22,7 +22,7 @@ class RestartConsumersCommand extends Command
 
     public function handle(): void
     {
-        $cache = Cache::driver(config('kafka.cache_driver'));
+        $cache = Cache::store(config('kafka.cache_store'));
         $consumers = $this->argument('consumers');
 
         if ($consumers === []) {
