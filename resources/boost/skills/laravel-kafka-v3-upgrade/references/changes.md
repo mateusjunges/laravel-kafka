@@ -194,11 +194,11 @@ Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commi
 
 ## Events
 
-Search for: `MessageSentToDLQ`, `StartedConsumingMessage`, `Events\CouldNotPublishMessage`, `new MessageConsumed(`, `new MessageConsumed(`, `new MessageSkipped(`, `implements \Junges\Kafka\Contracts\Consumer`, `implements Consumer`.
+Search case sensitively for: `MessageSentToDLQ`, `StartedConsumingMessage`, `Events\CouldNotPublishMessage`, `CouldNotPublishMessage as`, imports grouped under `Junges\Kafka\Events\{`, `new MessageConsumed(`, `new MessageSkipped(`, `implements \Junges\Kafka\Contracts\Consumer`, `implements Consumer`.
 
 | v2 | v3 |
 | --- | --- |
-| `Junges\Kafka\Events\MessageSentToDLQ` | `Junges\Kafka\Events\MessageSentToDlq` |
+| `Junges\Kafka\Events\MessageSentToDLQ` | `Junges\Kafka\Events\MessageSentToDlq`. Replace every occurrence: listeners registered for the old casing raise no error, they are just never called, as listeners are keyed by the exact class name. |
 | `Junges\Kafka\Events\StartedConsumingMessage` | `Junges\Kafka\Events\ConsumingMessage` |
 | `Junges\Kafka\Events\CouldNotPublishMessage`, the event, often imported with an alias | `Junges\Kafka\Events\PublishingFailed`. The `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception keeps its name. |
 | `$event->messageIdentifier` on `MessageSentToDlq` | `$event->getMessageIdentifier()` |

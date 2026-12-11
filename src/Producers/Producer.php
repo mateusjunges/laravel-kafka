@@ -76,7 +76,7 @@ class Producer implements ManagedProducer
      * Messages are usually flushed when the application terminates. This is a last
      * resort for producers that outlive it, and it can't throw because there is
      * nothing left to handle the exception, so failures are only dispatched
-     * through the CouldNotPublishMessage event.
+     * through the PublishingFailed event.
      */
     public function __destruct()
     {

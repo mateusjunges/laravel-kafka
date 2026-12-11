@@ -274,6 +274,8 @@ Three events were renamed, so their names follow the same conventions as the oth
 | `Junges\Kafka\Events\StartedConsumingMessage` | `Junges\Kafka\Events\ConsumingMessage`, like `PublishingMessage`. |
 | `Junges\Kafka\Events\CouldNotPublishMessage` | `Junges\Kafka\Events\PublishingFailed`, so it no longer shares its name with the `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception, which keeps its name. |
 
+Replace every use of `MessageSentToDLQ`, even though PHP class names ignore case: listeners registered for `MessageSentToDLQ` raise no error, but they are never called, as Laravel matches listeners by the exact class name. On case sensitive filesystems, the old name also fails to autoload.
+
 The `Junges\Kafka\Events\MessageSentToDlq` event now describes both the consumed message and the one published to the dead letter queue:
 
 - Its new `message` property holds the consumed `ConsumerMessage`, with its topic, partition and offset, its new `topic` property holds the dead letter queue topic, and its new `consumer` property holds the consumer.
