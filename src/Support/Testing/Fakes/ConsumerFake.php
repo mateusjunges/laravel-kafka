@@ -11,6 +11,8 @@ use Junges\Kafka\Consumers\DeadLetterHeaders;
 use Junges\Kafka\Consumers\StopReason;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\Contracts\Producer;
+use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\ConsumerStarting;
 use Junges\Kafka\Events\ConsumerStopped;
 use Junges\Kafka\Events\ConsumingMessage;
@@ -38,6 +40,7 @@ class ConsumerFake implements Consumer
     public function __construct(
         private readonly Config $config,
         array $messages = [],
+        private readonly ?Producer $deadLetterQueueProducer = null,
     ) {
         $this->messages = array_map($this->withMessageIdentifier(...), $messages);
         $this->messageCounter = new MessageCounter($config->getMaxMessages());
@@ -202,11 +205,24 @@ class ConsumerFake implements Consumer
         return $message->withHeaders([...$message->getHeaders(), $idKey => Str::uuid()->toString()]);
     }
 
-    /** Faked consumers don't publish to the dead letter queue, they only dispatch the event, with the headers a dead letter would have. */
+    /**
+     * Publish a failed message to the dead letter queue through the faked producer, so it is recorded
+     * like any published message, with the body, key and headers of the consumed message, and the
+     * headers a real consumer adds.
+     */
     private function sendToDeadLetterQueue(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage): void
     {
         $body = $message->getBody();
         $key = $message->getKey();
+        $headers = DeadLetterHeaders::for($message, $throwable, $message->getHeaders(), $this->config->getGroupId());
+
+        $this->deadLetterQueueProducer?->produceSync(
+            app(ProducerMessage::class)
+                ->onTopic($this->config->getDlq())
+                ->withBody($body)
+                ->withKey($key)
+                ->withHeaders($headers)
+        );
 
         $this->dispatcher->dispatch(new MessageSentToDlq(
             $message,
@@ -214,7 +230,7 @@ class ConsumerFake implements Consumer
             $this->config->getDlq(),
             is_string($body) || $body === null ? $body : json_encode($body),
             is_string($key) || $key === null ? $key : (string) $key,
-            DeadLetterHeaders::for($message, $throwable, $message->getHeaders(), $this->config->getGroupId()),
+            $headers,
             $this,
         ));
     }

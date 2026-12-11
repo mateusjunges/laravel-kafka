@@ -31,7 +31,9 @@ class FakeConnection extends Connection
     protected function newConsumerBuilder(array $topics, ?string $groupId): BuilderFake
     {
         return BuilderFake::create($this->getConfig(), $topics, $groupId)
-            ->setMessages(($this->messagesToConsume)());
+            ->setMessages(($this->messagesToConsume)())
+            // Like the real one, the dead letter queue producer is never transactional.
+            ->setDeadLetterQueueProducer((new ProducerFake($this->getName()))->withProduceCallback($this->recordPublishedMessage));
     }
 
     protected function makeProducer(): Producer

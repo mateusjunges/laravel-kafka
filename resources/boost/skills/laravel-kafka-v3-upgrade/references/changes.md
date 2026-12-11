@@ -241,6 +241,7 @@ Search for: `Kafka::fake(`, `shouldReceiveMessages(`, `assertPublished`, `new Co
 - New assertions: `assertNotPublished()` and `assertNothingPublishedOn($topic)`.
 - `new ConsumedMessage(topicName: 'orders', body: [...])` is enough, the other arguments have defaults.
 - Faked consumers handle failures like real ones: a failing handler without a dead letter queue makes `consume()` throw `ConsumerException`, with the handler exception in `getPrevious()`. Update tests that expected the handler exception itself, or add `skipFailedMessages()` to the consumer.
+- Messages a faked consumer sends to its dead letter queue are recorded as published. Tests of consumers with a dead letter queue that call `assertNothingPublished()` or `assertPublishedTimes()` must account for them, or use `assertNothingPublishedOn()` and `assertPublishedOnTimes()` with the topic they care about.
 - Faked consumers give messages without an id a new one, like real consumers. Tests comparing the handled message with the one given to `shouldReceiveMessages()` must ignore the id header.
 - `ProducerBuilderFake` was removed and `KafkaFake` has no constructor arguments.
 - Consumer classes are tested with `Kafka::consumerFor(OrdersConsumer::class)->build()->consume()` after `Kafka::fake()` and `Kafka::shouldReceiveMessages([...])`.
