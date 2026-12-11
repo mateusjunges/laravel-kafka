@@ -8,7 +8,7 @@ use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\ServiceProvider;
 use Junges\Kafka\Console\Commands\ConsumerCommand;
 use Junges\Kafka\Console\Commands\MakeConsumerCommand;
-use Junges\Kafka\Console\Commands\RestartConsumersCommand;
+use Junges\Kafka\Console\Commands\RestartCommand;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Contracts\Manager;
 use Junges\Kafka\Contracts\MessageDeserializer;
@@ -32,7 +32,7 @@ class LaravelKafkaServiceProvider extends ServiceProvider
             $this->commands([
                 ConsumerCommand::class,
                 MakeConsumerCommand::class,
-                RestartConsumersCommand::class,
+                RestartCommand::class,
             ]);
         }
 

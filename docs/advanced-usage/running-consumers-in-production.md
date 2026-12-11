@@ -64,16 +64,16 @@ When a message fails and there is no dead letter queue, the consumer stops and e
 
 ## Restarting consumers after deployments
 
-Consumers load your application code once, when they start, so they must be restarted after deploying new code. The `kafka:restart-consumers` command asks every running consumer to stop gracefully once it finishes the message it is handling, and your process monitor starts them again:
+Consumers load your application code once, when they start, so they must be restarted after deploying new code. The `kafka:restart` command asks every running consumer to stop gracefully once it finishes the message it is handling, and your process monitor starts them again:
 
 ```bash
-php artisan kafka:restart-consumers
+php artisan kafka:restart
 ```
 
 To restart only some consumers, pass their names. [Consumer classes](../consuming-messages/class-structure.md#naming-consumers) are named after their class by default, and can be given by their name in the `App\Kafka\Consumers` namespace, like with the `kafka:consume` command:
 
 ```bash
-php artisan kafka:restart-consumers OrdersConsumer PaymentsConsumer
+php artisan kafka:restart OrdersConsumer PaymentsConsumer
 ```
 
 The command stores the restart time in the cache, and consumers check it every second. All consumers must share the cache store defined by the `cache_store` key of the `config/kafka.php` file, or the `KAFKA_CACHE_STORE` environment variable, which defaults to the default cache store of your application, so it can't be a store local to each server, such as `file` or `array`, when consumers run on several servers.

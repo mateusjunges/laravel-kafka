@@ -17,6 +17,7 @@ Changes that affect fewer applications:
 
 - Several consumer builder methods were renamed, see [stopping consumers](#stopping-consumers), [configuration callbacks](#configuration-callbacks) and [consuming messages](#consuming-messages).
 - Auto commit no longer commits every message synchronously, and custom committers only handle manual commits, see [committers](#committers).
+- The `kafka:restart-consumers` command was renamed to `kafka:restart`, see [restarting consumers](#restarting-consumers).
 - Middleware classes must declare a return type, see [middlewares](#middlewares).
 - Faked consumers handle failed messages like real ones, see [testing](#testing).
 - Three events were renamed, the `MessageSentToDlq` event has new properties, and consumer events receive the consumer, see [events](#events).
@@ -146,6 +147,20 @@ php artisan kafka:consume OrdersConsumer
 ```
 
 The `--max-messages`, `--max-time` and `--stop-when-empty` options are still available. The command now writes a line for each message, like `queue:work`, and exits with a failure status code when consuming fails, instead of throwing the exception. See [consumer classes](/consuming-messages/class-structure) for details.
+
+### Restarting consumers
+
+The `kafka:restart-consumers` command was renamed to `kafka:restart`, like `queue:restart`. Update your deployment scripts:
+
+```bash
+# v2.x
+php artisan kafka:restart-consumers
+
+# v3.0
+php artisan kafka:restart
+```
+
+It now accepts the names of the consumers to restart, or the names of their classes. Every consumer is restarted when none is given, as before.
 
 ### Consumer contracts and handlers
 

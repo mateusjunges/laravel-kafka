@@ -107,7 +107,7 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
     {
         $this->mockConsumerWithEndlessMessages();
 
-        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart-consumers', ['consumers' => ['orders']]));
+        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart', ['consumers' => ['orders']]));
 
         $this->assertTrue($restarted);
     }
@@ -117,7 +117,7 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
     {
         $this->mockConsumerWithEndlessMessages();
 
-        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart-consumers', ['consumers' => ['payments']]));
+        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart', ['consumers' => ['payments']]));
 
         $this->assertFalse($restarted);
     }
@@ -125,7 +125,7 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
     #[Test]
     public function it_restarts_consumer_classes_by_class_name(): void
     {
-        $this->artisan('kafka:restart-consumers', ['consumers' => [FakeKafkaConsumer::class]])
+        $this->artisan('kafka:restart', ['consumers' => [FakeKafkaConsumer::class]])
             ->expectsOutputToContain(FakeKafkaConsumer::class)
             ->assertSuccessful();
 
@@ -143,7 +143,7 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
 
         $this->mockConsumerWithEndlessMessages();
 
-        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart-consumers'));
+        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart'));
 
         $this->assertTrue($restarted);
         $this->assertNotNull(Cache::store('app-default')->get(Consumer::restartCacheKey()));

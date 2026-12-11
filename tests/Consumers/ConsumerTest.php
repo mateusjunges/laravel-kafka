@@ -337,7 +337,7 @@ final class ConsumerTest extends LaravelKafkaTestCase
             function (ConsumerMessage $message) {
                 // sleep 100 milliseconds to simulate restart interval check
                 usleep(100 * 1000);
-                $this->artisan('kafka:restart-consumers');
+                $this->artisan('kafka:restart');
             },
             []
         );

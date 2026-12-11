@@ -51,7 +51,7 @@ class Consumer implements ConsumerContract
 {
     use ProcessesMessages;
 
-    /** The cache key where the "kafka:restart-consumers" command stores the time consumers were asked to restart. */
+    /** The cache key where the "kafka:restart" command stores the time consumers were asked to restart. */
     public const string RESTART_CACHE_KEY = 'laravel-kafka:consumer:restart';
 
     /** The configuration callbacks the consumer sets itself, calling the ones registered for them. */
