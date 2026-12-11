@@ -44,7 +44,7 @@ final class AvroDeserializerTest extends LaravelKafkaTestCase
     #[Test]
     public function deserialize_with_schema(): void
     {
-        $schemaDefinition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $schemaDefinition = $this->createStub(AvroSchema::class);
 
         $avroSchema = m::mock(KafkaAvroSchemaRegistry::class);
         $avroSchema->expects('getDefinition')->times(2)->andReturn($schemaDefinition);
@@ -81,7 +81,7 @@ final class AvroDeserializerTest extends LaravelKafkaTestCase
     #[Test]
     public function deserialize_key_mode(): void
     {
-        $schemaDefinition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $schemaDefinition = $this->createStub(AvroSchema::class);
 
         $avroSchema = m::mock(KafkaAvroSchemaRegistry::class);
         $avroSchema->expects('getDefinition')->andReturn($schemaDefinition);
@@ -115,7 +115,7 @@ final class AvroDeserializerTest extends LaravelKafkaTestCase
     #[Test]
     public function deserialize_body_mode(): void
     {
-        $schemaDefinition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $schemaDefinition = $this->createStub(AvroSchema::class);
 
         $avroSchema = m::mock(KafkaAvroSchemaRegistry::class);
         $avroSchema->expects('getDefinition')->andReturn($schemaDefinition);
@@ -150,7 +150,7 @@ final class AvroDeserializerTest extends LaravelKafkaTestCase
     public function get_registry(): void
     {
         $registry = m::mock(AvroSchemaRegistry::class);
-        $recordSerializer = $this->getMockBuilder(RecordSerializer::class)->disableOriginalConstructor()->getMock();
+        $recordSerializer = $this->createStub(RecordSerializer::class);
 
         $decoder = new AvroDeserializer($registry, $recordSerializer);
 

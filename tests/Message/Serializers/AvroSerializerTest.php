@@ -61,7 +61,7 @@ final class AvroSerializerTest extends LaravelKafkaTestCase
             )
         );
 
-        $recordSerializer = $this->getMockBuilder(RecordSerializer::class)->disableOriginalConstructor()->getMock();
+        $recordSerializer = $this->createStub(RecordSerializer::class);
 
         $serializer = new AvroSerializer($registry, $recordSerializer);
         $serializer->serialize($producerMessage);
@@ -70,7 +70,7 @@ final class AvroSerializerTest extends LaravelKafkaTestCase
     #[Test]
     public function serialize_success_with_schema(): void
     {
-        $schemaDefinition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $schemaDefinition = $this->createStub(AvroSchema::class);
 
         $avroSchema = m::mock(KafkaAvroSchemaRegistry::class);
         $avroSchema->expects('getName')->twice()->andReturn('schemaName');
@@ -103,7 +103,7 @@ final class AvroSerializerTest extends LaravelKafkaTestCase
     #[Test]
     public function serialize_key_mode(): void
     {
-        $schemaDefinition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $schemaDefinition = $this->createStub(AvroSchema::class);
 
         $avroSchema = m::mock(KafkaAvroSchemaRegistry::class);
         $avroSchema->expects('getName')->twice()->andReturn('schemaName');
@@ -131,7 +131,7 @@ final class AvroSerializerTest extends LaravelKafkaTestCase
     #[Test]
     public function serialize_body_mode(): void
     {
-        $schemaDefinition = $this->getMockBuilder(AvroSchema::class)->disableOriginalConstructor()->getMock();
+        $schemaDefinition = $this->createStub(AvroSchema::class);
 
         $avroSchema = m::mock(KafkaAvroSchemaRegistry::class);
         $avroSchema->expects('getName')->twice()->andReturn('schemaName');
@@ -161,7 +161,7 @@ final class AvroSerializerTest extends LaravelKafkaTestCase
     {
         $registry = m::mock(AvroSchemaRegistry::class);
 
-        $recordSerializer = $this->getMockBuilder(RecordSerializer::class)->disableOriginalConstructor()->getMock();
+        $recordSerializer = $this->createStub(RecordSerializer::class);
         $serializer = new AvroSerializer($registry, $recordSerializer);
 
         $this->assertSame($registry, $serializer->getRegistry());
