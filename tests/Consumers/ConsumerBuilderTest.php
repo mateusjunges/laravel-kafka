@@ -169,6 +169,17 @@ final class ConsumerBuilderTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    #[TestWith([''])]
+    #[TestWith(['  '])]
+    public function it_rejects_a_blank_dead_letter_queue_topic(string $topic): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The dead letter queue topic can not be blank. Call withDlq() without a topic to name it after the first consumed topic.');
+
+        Builder::create(new ConnectionConfig('default', 'broker'), ['orders'])->withDlq($topic);
+    }
+
+    #[Test]
     public function it_names_the_dead_letter_queue_after_the_first_topic_when_no_name_is_given(): void
     {
         $builder = Builder::create(new ConnectionConfig('default', 'broker'), ['foo'])->withDlq();

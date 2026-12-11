@@ -273,14 +273,29 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    #[TestWith([''])]
-    #[TestWith(['  '])]
-    public function it_rejects_a_blank_dead_letter_queue(string $dlq): void
+    public function consumer_classes_do_not_use_a_dead_letter_queue_by_default(): void
+    {
+        $config = $this->getPropertyWithReflection('config', Kafka::consumerFor(new FakeKafkaConsumer)->build());
+
+        $this->assertNull($config->getDlq());
+    }
+
+    #[Test]
+    public function the_configure_method_can_name_the_dead_letter_queue_after_the_first_topic(): void
+    {
+        $consumer = new FakeKafkaConsumer(['configure' => fn (Builder $builder) => $builder->withDlq()]);
+
+        $config = $this->getPropertyWithReflection('config', Kafka::consumerFor($consumer)->build());
+
+        $this->assertSame('orders-dlq', $config->getDlq());
+    }
+
+    #[Test]
+    public function it_rejects_a_blank_dead_letter_queue(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The dead letter queue of the ['.FakeKafkaConsumer::class.'] consumer must be a topic name, or null to not use one.');
 
-        Kafka::consumerFor(new FakeKafkaConsumer(['dlq' => $dlq]));
+        Kafka::consumerFor(new FakeKafkaConsumer(['dlq' => '']));
     }
 
     #[Test]

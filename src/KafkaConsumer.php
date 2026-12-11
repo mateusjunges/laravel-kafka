@@ -118,7 +118,7 @@ abstract class KafkaConsumer
             $builder->withMiddleware($middleware);
         }
 
-        $dlq = $this->dlqTopic();
+        $dlq = $this->dlq();
 
         if ($dlq !== null) {
             $builder->withDlq($dlq);
@@ -137,18 +137,6 @@ abstract class KafkaConsumer
         }
 
         return $tries - 1;
-    }
-
-    /** @throws InvalidArgumentException */
-    private function dlqTopic(): ?string
-    {
-        $dlq = $this->dlq();
-
-        if ($dlq !== null && blank($dlq)) {
-            throw new InvalidArgumentException('The dead letter queue of the ['.static::class.'] consumer must be a topic name, or null to not use one.');
-        }
-
-        return $dlq;
     }
 
     /** @return int|list<int> */

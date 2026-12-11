@@ -118,7 +118,7 @@ The consumer waits during the backoff, so no other message is consumed while a m
 
 When a dead letter queue is configured with `withDlq`, failed messages are published to the dead letter queue topic before their offsets are committed, and the consumer moves on to the next message instead of stopping. See [configuring a dead letter queue](configuring-consumer-options.md) for details.
 
-[Consumer classes](class-structure.md) return the dead letter queue topic from their `dlq` method, like `return 'orders-dlq';`.
+[Consumer classes](class-structure.md) return the dead letter queue topic from their `dlq` method, like `return 'orders-dlq';`, or call `$builder->withDlq()` from their `configure` method to name it after the first topic.
 
 ## Skipping failed messages
 
