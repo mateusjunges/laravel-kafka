@@ -112,7 +112,7 @@ class Connection
      */
     public function transaction(Closure $callback, int $attempts = 3): mixed
     {
-        if (! isset([...$this->config->options, ...$this->config->producerOptions]['transactional.id'])) {
+        if (! $this->config->isTransactional()) {
             throw new LogicException(
                 "Transactions require a [transactional.id] in the producer options of the [{$this->getName()}] Kafka connection."
             );
@@ -307,7 +307,7 @@ class Connection
                     throw $exception;
                 }
 
-                $this->abortTransaction($producer);
+                $this->abortTransaction($producer, $attempts);
 
                 if (! $exception instanceof TransactionShouldBeAbortedException || $attempt >= $attempts) {
                     throw $exception;
@@ -316,11 +316,11 @@ class Connection
         }
     }
 
-    /** Abort the transaction, reporting a failure to do so instead of hiding the exception that caused it. */
-    private function abortTransaction(ProducerContract $producer): void
+    /** Abort the transaction, retrying retriable errors, and reporting a failure to do so instead of hiding the exception that caused it. */
+    private function abortTransaction(ProducerContract $producer, int $attempts): void
     {
         try {
-            $producer->abortTransaction();
+            retry($attempts, fn () => $producer->abortTransaction(), when: fn (Throwable $exception) => $exception instanceof TransactionShouldBeRetriedException);
         } catch (Throwable $exception) {
             report($exception);
         }

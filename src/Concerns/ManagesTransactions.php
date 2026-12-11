@@ -24,6 +24,7 @@ trait ManagesTransactions
             }
 
             $this->producer->beginTransaction();
+            $this->inTransaction = true;
         } catch (KafkaErrorException $exception) {
             $this->handleTransactionException($exception);
         }
@@ -36,6 +37,9 @@ trait ManagesTransactions
      */
     public function abortTransaction(int $timeoutInMilliseconds = 1000): void
     {
+        // librdkafka stops accepting messages once the transaction is being aborted or committed, even if that fails.
+        $this->inTransaction = false;
+
         try {
             $this->producer->abortTransaction($timeoutInMilliseconds);
         } catch (KafkaErrorException $exception) {
@@ -50,6 +54,8 @@ trait ManagesTransactions
      */
     public function commitTransaction(int $timeoutInMilliseconds = 1000): void
     {
+        $this->inTransaction = false;
+
         try {
             $this->producer->commitTransaction($timeoutInMilliseconds);
         } catch (KafkaErrorException $exception) {
@@ -82,6 +88,7 @@ trait ManagesTransactions
 
         $this->hasFatalError = true;
         $this->transactionInitialized = false;
+        $this->inTransaction = false;
 
         throw TransactionFatalErrorException::new($exception);
     }

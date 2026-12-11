@@ -9,6 +9,8 @@ interface Producer
     /**
      * Queue the given message to be delivered to Kafka. The message is delivered
      * in the background, call flush() to wait until every message is delivered.
+     *
+     * @throws \Junges\Kafka\Exceptions\Transactions\TransactionRequired
      */
     public function produce(ProducerMessage $message, ?MessageSerializer $serializer = null): void;
 

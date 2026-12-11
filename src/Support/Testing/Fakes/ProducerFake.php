@@ -6,10 +6,19 @@ use Closure;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\Producer;
 use Junges\Kafka\Contracts\ProducerMessage;
+use Junges\Kafka\Exceptions\Transactions\TransactionRequired;
 
 class ProducerFake implements Producer
 {
     private ?Closure $produceCallback = null;
+
+    private bool $inTransaction = false;
+
+    /** Like a real producer, a producer with a transactional id only publishes messages inside a transaction. */
+    public function __construct(
+        private readonly string $connection = 'default',
+        private readonly bool $transactional = false,
+    ) {}
 
     public function withProduceCallback(callable $callback): self
     {
@@ -20,6 +29,10 @@ class ProducerFake implements Producer
 
     public function produce(ProducerMessage $message, ?MessageSerializer $serializer = null): void
     {
+        if ($this->transactional && ! $this->inTransaction) {
+            throw TransactionRequired::forConnection($this->connection);
+        }
+
         if ($this->produceCallback !== null) {
             ($this->produceCallback)($message);
         }
@@ -47,9 +60,18 @@ class ProducerFake implements Producer
         return false;
     }
 
-    public function beginTransaction(int $timeoutInMilliseconds = 1000): void {}
+    public function beginTransaction(int $timeoutInMilliseconds = 1000): void
+    {
+        $this->inTransaction = true;
+    }
 
-    public function abortTransaction(int $timeoutInMilliseconds = 1000): void {}
+    public function abortTransaction(int $timeoutInMilliseconds = 1000): void
+    {
+        $this->inTransaction = false;
+    }
 
-    public function commitTransaction(int $timeoutInMilliseconds = 1000): void {}
+    public function commitTransaction(int $timeoutInMilliseconds = 1000): void
+    {
+        $this->inTransaction = false;
+    }
 }
