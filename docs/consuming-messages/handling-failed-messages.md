@@ -165,11 +165,17 @@ When the closure returns `false`, the consumer stops, as it would without `skipF
 
 ```php
 use Illuminate\Validation\ValidationException;
+use Junges\Kafka\KafkaConsumer;
 use Throwable;
 
-public function shouldSkipFailedMessage(Throwable $exception): bool
+class OrdersConsumer extends KafkaConsumer
 {
-    return $exception instanceof ValidationException;
+    // ...
+
+    public function shouldSkipFailedMessage(Throwable $exception): bool
+    {
+        return $exception instanceof ValidationException;
+    }
 }
 ```
 

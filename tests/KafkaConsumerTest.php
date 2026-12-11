@@ -6,9 +6,11 @@ use Closure;
 use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Junges\Kafka\Consumers\Builder;
+use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Exceptions\ConsumerException;
 use Junges\Kafka\Facades\Kafka;
+use Junges\Kafka\KafkaConsumer;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Tests\Fakes\FakeKafkaConsumer;
 use LogicException;
@@ -184,6 +186,80 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
         } catch (ConsumerException) {
             $this->assertCount(1, $consumer->handled);
         }
+    }
+
+    #[Test]
+    public function consumer_classes_do_not_skip_failed_messages_by_default(): void
+    {
+        $consumer = new class extends KafkaConsumer
+        {
+            public function topics(): array
+            {
+                return ['orders'];
+            }
+
+            public function handle(ConsumerMessage $message, Consumer $consumer): void {}
+        };
+
+        $this->assertFalse($this->getPropertyWithReflection('skipFailedMessages', Kafka::consumerFor($consumer))(new RuntimeException));
+    }
+
+    #[Test]
+    public function the_consumer_class_is_asked_once_after_the_last_try_with_the_last_exception(): void
+    {
+        Kafka::fake();
+        Kafka::shouldReceiveMessages(new ConsumedMessage('orders', body: ['fails']));
+
+        $exceptions = [];
+
+        $consumer = new FakeKafkaConsumer([
+            'tries' => 3,
+            'failingOffsets' => [0],
+            'skipFailedMessages' => function (Throwable $exception) use (&$exceptions, &$consumer) {
+                $exceptions[] = [$exception, count($consumer->handled)];
+
+                return true;
+            },
+        ]);
+
+        Kafka::consumerFor($consumer)->build()->consume();
+
+        $this->assertCount(1, $exceptions);
+        $this->assertSame(3, $exceptions[0][1], 'It is asked after the third try.');
+    }
+
+    #[Test]
+    public function the_consumer_class_is_not_asked_when_the_message_goes_to_the_dead_letter_queue(): void
+    {
+        Kafka::fake();
+        Kafka::shouldReceiveMessages(new ConsumedMessage('orders', body: ['fails']));
+
+        $asked = false;
+
+        $consumer = new FakeKafkaConsumer([
+            'dlq' => true,
+            'failingOffsets' => [0],
+            'skipFailedMessages' => function () use (&$asked) {
+                $asked = true;
+
+                return false;
+            },
+        ]);
+
+        Kafka::consumerFor($consumer)->build()->consume();
+
+        $this->assertFalse($asked, 'The message goes to the dead letter queue instead of stopping the consumer.');
+    }
+
+    #[Test]
+    public function the_configure_method_can_replace_the_skipping_of_the_class(): void
+    {
+        $consumer = new FakeKafkaConsumer([
+            'skipFailedMessages' => false,
+            'configure' => fn (Builder $builder) => $builder->skipFailedMessages(),
+        ]);
+
+        $this->assertTrue($this->getPropertyWithReflection('skipFailedMessages', Kafka::consumerFor($consumer)));
     }
 
     #[Test]
