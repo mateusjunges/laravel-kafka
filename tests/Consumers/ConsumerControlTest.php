@@ -132,6 +132,19 @@ final class ConsumerControlTest extends LaravelKafkaTestCase
         $this->assertNotNull(Cache::store(config('kafka.cache_store'))->get(Consumer::restartCacheKey(FakeKafkaConsumer::class)));
     }
 
+    #[Test]
+    public function it_uses_the_default_cache_store_of_the_application_when_no_store_is_configured(): void
+    {
+        config(['kafka.cache_store' => null, 'cache.default' => 'array']);
+
+        $this->mockConsumerWithEndlessMessages();
+
+        $restarted = $this->runUntilRestarted('orders', fn () => $this->artisan('kafka:restart-consumers'));
+
+        $this->assertTrue($restarted);
+        $this->assertNotNull(Cache::store()->get(Consumer::restartCacheKey()));
+    }
+
     /**
      * Run a consumer with the given name, which asks consumers to restart while handling its first message, and
      * stops after its tenth message otherwise. The consumer checks for restarts every second, so it stops after
