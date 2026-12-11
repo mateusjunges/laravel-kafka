@@ -65,7 +65,7 @@ class Producer implements ProducerContract
     ) {
         $this->dispatcher = App::make(Dispatcher::class);
         $this->messageIdKey = config('kafka.message_id_key');
-        $this->transactional = isset($this->config->getProducerOptions()['transactional.id']);
+        $this->transactional = $this->config->isTransactional();
         $this->producer = app(KafkaProducer::class, [
             'conf' => $this->getConf($this->config->getProducerOptions()),
         ]);

@@ -68,6 +68,12 @@ final readonly class ConnectionConfig
         );
     }
 
+    /** Whether the producer of this connection has a transactional id, so it only publishes messages inside transactions. */
+    public function isTransactional(): bool
+    {
+        return filled([...$this->options, ...$this->producerOptions]['transactional.id'] ?? null);
+    }
+
     /** Return a copy of this configuration using the given librdkafka configuration callbacks. */
     public function withCallbacks(array $callbacks): self
     {

@@ -30,9 +30,7 @@ class FakeConnection extends Connection
 
     protected function makeProducer(): Producer
     {
-        $config = $this->getConfig();
-
-        return (new ProducerFake($this->getName(), isset([...$config->options, ...$config->producerOptions]['transactional.id'])))
+        return (new ProducerFake($this->getName(), $this->getConfig()->isTransactional()))
             ->withProduceCallback($this->recordPublishedMessage);
     }
 }

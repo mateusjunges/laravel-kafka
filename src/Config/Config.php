@@ -235,6 +235,12 @@ class Config
             ->toArray();
     }
 
+    /** Whether the producer has a transactional id, so it only publishes messages inside transactions. */
+    public function isTransactional(): bool
+    {
+        return filled([...$this->customOptions, ...$this->producerOptions]['transactional.id'] ?? null);
+    }
+
     public function getProducerOptions(): array
     {
         $config = [

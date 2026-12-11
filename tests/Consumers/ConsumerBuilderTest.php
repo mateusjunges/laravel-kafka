@@ -407,6 +407,17 @@ final class ConsumerBuilderTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function the_dead_letter_queue_is_not_transactional_when_the_connection_options_have_a_transactional_id(): void
+    {
+        $connection = new ConnectionConfig('default', 'broker', options: ['transactional.id' => 'app']);
+
+        $config = $this->builtConfig(Builder::create($connection, ['orders'])->withDlq());
+
+        $this->assertFalse($config->isTransactional());
+        $this->assertArrayNotHasKey('transactional.id', $config->getProducerOptions());
+    }
+
+    #[Test]
     public function it_can_set_auto_commit(): void
     {
         $consumer = Builder::create(new ConnectionConfig('default', 'broker'))->withAutoCommit();

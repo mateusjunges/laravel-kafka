@@ -476,8 +476,8 @@ class Builder
             dlq: $this->resolveDlq(),
             maxMessages: $this->maxMessages,
             autoCommit: $this->autoCommit,
-            customOptions: $this->options,
             // Failed messages are published to the dead letter queue outside of any transaction.
+            customOptions: array_diff_key($this->options, ['transactional.id' => true]),
             producerOptions: array_diff_key($this->connection->producerOptions, ['transactional.id' => true]),
             flushRetries: $this->connection->flushRetries,
             flushTimeoutInMs: $this->connection->flushTimeoutInMs,
