@@ -383,7 +383,7 @@ class Builder
         return $this;
     }
 
-    /** Defines a callback that runs before consuming the message. */
+    /** Defines a callback that runs before each iteration of the consume loop, whether it receives a message or not. */
     public function beforeConsuming(callable $callable): self
     {
         $this->beforeConsumingCallbacks[] = $callable(...);
@@ -391,7 +391,7 @@ class Builder
         return $this;
     }
 
-    /** Defines a callback that runs after consuming the message. */
+    /** Defines a callback that runs after each iteration of the consume loop, whether it received a message or not. */
     public function afterConsuming(callable $callable): self
     {
         $this->afterConsumingCallbacks[] = $callable(...);
