@@ -31,7 +31,7 @@ class Builder
 
     protected Closure|Handler $handler;
 
-    protected int $maxMessages;
+    protected ?int $maxMessages = null;
 
     protected int $maxTime = 0;
 
@@ -114,7 +114,6 @@ class Builder
         $this->connection = $connection;
 
         $this->handler = function () {};
-        $this->maxMessages = -1;
         $this->middlewares = [];
 
         $this->deserializer = app($connection->deserializer ?? MessageDeserializer::class);
@@ -201,9 +200,17 @@ class Builder
         return $this;
     }
 
-    /** Stop consuming after handling the given number of messages. */
+    /**
+     * Stop consuming after handling the given number of messages.
+     *
+     * @throws InvalidArgumentException
+     */
     public function stopAfterMessages(int $messages): self
     {
+        if ($messages < 1) {
+            throw new InvalidArgumentException("The consumer can only stop after at least 1 message, [{$messages}] given.");
+        }
+
         $this->maxMessages = $messages;
 
         return $this;

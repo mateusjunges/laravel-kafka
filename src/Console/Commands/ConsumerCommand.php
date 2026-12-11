@@ -59,7 +59,7 @@ class ConsumerCommand extends Command
 
         try {
             $this->consumer = $kafka->consumerFor($class)
-                ->when($this->option('max-messages'), fn (Builder $builder, string $maxMessages) => $builder->stopAfterMessages((int) $maxMessages))
+                ->when($this->option('max-messages') !== null, fn (Builder $builder) => $builder->stopAfterMessages((int) $this->option('max-messages')))
                 ->when($this->option('max-time'), fn (Builder $builder, string $maxTime) => $builder->stopAfterSeconds((int) $maxTime))
                 ->when($this->option('stop-when-empty'), fn (Builder $builder) => $builder->stopWhenEmpty())
                 ->build();

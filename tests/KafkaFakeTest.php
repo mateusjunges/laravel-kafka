@@ -328,6 +328,31 @@ final class KafkaFakeTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function fake_consumers_count_the_message_limit_again_on_each_call_to_consume(): void
+    {
+        Kafka::fake();
+        Kafka::shouldReceiveMessages([
+            new ConsumedMessage('orders', body: ['first']),
+            new ConsumedMessage('orders', body: ['second'], offset: 1),
+        ]);
+
+        $handled = 0;
+
+        $consumer = Kafka::consumer(['orders'])
+            ->withHandler(function () use (&$handled) {
+                $handled++;
+            })
+            ->stopAfterMessages(1)
+            ->build();
+
+        $consumer->consume();
+        $consumer->consume();
+
+        $this->assertSame(2, $handled);
+        $this->assertSame(1, $consumer->consumedMessagesCount());
+    }
+
+    #[Test]
     public function fake_consumers_give_messages_without_an_id_one_like_real_consumers(): void
     {
         config(['kafka.message_id_key' => 'x-message-id']);

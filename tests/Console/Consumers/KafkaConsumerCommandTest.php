@@ -51,6 +51,18 @@ final class KafkaConsumerCommandTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function it_fails_when_the_message_limit_is_below_one(): void
+    {
+        $consumer = $this->fakeConsumerReceiving(1);
+
+        $this->artisan('kafka:consume', ['consumer' => FakeKafkaConsumer::class, '--max-messages' => '0'])
+            ->expectsOutputToContain('The consumer can only stop after at least 1 message, [0] given.')
+            ->assertFailed();
+
+        $this->assertCount(0, $consumer->handled);
+    }
+
+    #[Test]
     public function it_fails_when_the_consumer_class_does_not_exist(): void
     {
         $this->artisan('kafka:consume', ['consumer' => 'MissingConsumer'])

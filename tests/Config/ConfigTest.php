@@ -119,7 +119,6 @@ final class ConfigTest extends LaravelKafkaTestCase
             groupId: 'group',
             sasl: null,
             dlq: null,
-            maxMessages: -1,
             autoCommit: true,
             customOptions: ['auto.offset.reset' => 'smallest', 'compression.codec' => 'gzip']
         );
@@ -150,7 +149,6 @@ final class ConfigTest extends LaravelKafkaTestCase
             groupId: 'group',
             sasl: new Sasl('foo', 'bar', 'SCRAM-SHA-512'),
             dlq: null,
-            maxMessages: -1,
             autoCommit: true,
             customOptions: ['auto.offset.reset' => 'smallest', 'compression.codec' => 'gzip']
         );

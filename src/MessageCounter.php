@@ -6,11 +6,19 @@ class MessageCounter
 {
     private int $messageCount = 0;
 
-    public function __construct(private readonly int $maxMessages) {}
+    /** @param  int|null  $maxMessages  The number of messages after which the consumer stops, or null to never stop. */
+    public function __construct(private readonly ?int $maxMessages) {}
 
     public function add(): self
     {
         $this->messageCount++;
+
+        return $this;
+    }
+
+    public function reset(): self
+    {
+        $this->messageCount = 0;
 
         return $this;
     }
@@ -22,6 +30,6 @@ class MessageCounter
 
     public function maxMessagesLimitReached(): bool
     {
-        return $this->maxMessages === $this->messageCount;
+        return $this->maxMessages !== null && $this->messageCount >= $this->maxMessages;
     }
 }

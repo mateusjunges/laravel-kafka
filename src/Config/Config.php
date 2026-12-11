@@ -70,7 +70,7 @@ class Config
         private readonly ?MessageHandler $handler = null,
         private readonly ?Sasl $sasl = null,
         private readonly ?string $dlq = null,
-        private readonly int $maxMessages = -1,
+        private readonly ?int $maxMessages = null,
         private readonly bool $autoCommit = true,
         private readonly array $customOptions = [],
         private readonly array $producerOptions = [],
@@ -140,7 +140,7 @@ class Config
         return $this->dlq;
     }
 
-    public function getMaxMessages(): int
+    public function getMaxMessages(): ?int
     {
         return $this->maxMessages;
     }

@@ -379,7 +379,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
     }
 
     private function makeConsumer(
-        int $maxMessages = -1,
+        ?int $maxMessages = null,
         int $retries = 0,
         bool $skipFailedMessages = false,
         ?string $dlq = null,

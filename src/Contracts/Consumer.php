@@ -21,7 +21,7 @@ interface Consumer
     /** Will cancel the stopConsume request initiated by calling the stopConsume method */
     public function cancelStopConsume(): void;
 
-    /** Count the number of messages consumed by this consumer */
+    /** Count the number of messages handled since consume() was last called. */
     public function consumedMessagesCount(): int;
 
     /**
