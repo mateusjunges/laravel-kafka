@@ -3,6 +3,7 @@
 namespace Junges\Kafka;
 
 use Closure;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Traits\Macroable;
 use InvalidArgumentException;
 use Junges\Kafka\Config\ConnectionConfig;
@@ -212,7 +213,8 @@ class Factory implements Manager
     /** {@inheritDoc} */
     public function getDefaultConnection(): string
     {
-        return config('kafka.default', 'default');
+        // Read for every message published, so straight from the configuration items, which is much cheaper than config().
+        return Config::getFacadeRoot()?->all()['kafka']['default'] ?? 'default';
     }
 
     protected function configuration(string $name): ConnectionConfig

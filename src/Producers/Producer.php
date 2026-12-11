@@ -3,6 +3,7 @@
 namespace Junges\Kafka\Producers;
 
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Events\Dispatcher as EventDispatcher;
 use Illuminate\Support\Facades\App;
 use Junges\Kafka\Concerns\ManagesTransactions;
 use Junges\Kafka\Config\Config;
@@ -91,7 +92,9 @@ class Producer implements ManagedProducer
             throw TransactionRequired::forConnection($this->config->getConnectionName());
         }
 
-        $this->dispatcher->dispatch(new PublishingMessage($message, $this->config->getConnectionName()));
+        if ($this->listensTo(PublishingMessage::class)) {
+            $this->dispatcher->dispatch(new PublishingMessage($message, $this->config->getConnectionName()));
+        }
 
         $topic = $this->topics[$message->getTopicName()] ??= $this->producer->newTopic($message->getTopicName());
 
@@ -250,7 +253,21 @@ class Producer implements ManagedProducer
 
         $this->producedMessages++;
 
-        $this->dispatcher->dispatch(new MessagePublished($message, $this->config->getConnectionName()));
+        if ($this->listensTo(MessagePublished::class)) {
+            $this->dispatcher->dispatch(new MessagePublished($message, $this->config->getConnectionName()));
+        }
+    }
+
+    /**
+     * Dispatching an event nobody listens to costs more than producing the message, and these events are dispatched
+     * for every message, so they are only created and dispatched when they have listeners. Other dispatchers, like
+     * the one of Event::fake(), receive every event.
+     *
+     * @param  class-string  $event
+     */
+    private function listensTo(string $event): bool
+    {
+        return ! $this->dispatcher instanceof EventDispatcher || $this->dispatcher->hasListeners($event);
     }
 
     private function handleStatistics(mixed $kafka, string $statistics, int $length, ?callable $callback): void
@@ -276,14 +293,16 @@ class Producer implements ManagedProducer
         [$position, $messageIdentifier] = explode(':', (string) $message->opaque, 2) + [1 => null];
 
         if ($message->err === RD_KAFKA_RESP_ERR_NO_ERROR) {
-            $this->dispatcher->dispatch(new MessageDelivered(
-                topic: $message->topic_name,
-                partition: $message->partition,
-                offset: $message->offset,
-                key: $message->key,
-                messageIdentifier: $messageIdentifier,
-                connection: $this->config->getConnectionName(),
-            ));
+            if ($this->listensTo(MessageDelivered::class)) {
+                $this->dispatcher->dispatch(new MessageDelivered(
+                    topic: $message->topic_name,
+                    partition: $message->partition,
+                    offset: $message->offset,
+                    key: $message->key,
+                    messageIdentifier: $messageIdentifier,
+                    connection: $this->config->getConnectionName(),
+                ));
+            }
 
             return;
         }

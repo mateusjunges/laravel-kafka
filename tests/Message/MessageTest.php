@@ -118,6 +118,37 @@ final class MessageTest extends LaravelKafkaTestCase
         $this->assertNotSame((new Message)->getMessageIdentifier(), (new Message)->getMessageIdentifier());
     }
 
+    #[Test]
+    public function the_message_id_is_a_random_uuid(): void
+    {
+        $id = (new Message)->getMessageIdentifier();
+
+        $this->assertTrue(Str::isUuid($id, 4), "[{$id}] is not a version 4 UUID.");
+    }
+
+    #[Test]
+    public function the_message_id_uses_the_uuid_factory_of_the_application(): void
+    {
+        $uuid = Str::freezeUuids();
+
+        try {
+            $this->assertSame((string) $uuid, (new Message)->getMessageIdentifier());
+        } finally {
+            Str::createUuidsNormally();
+        }
+    }
+
+    #[Test]
+    public function the_message_id_is_stored_under_the_configured_header(): void
+    {
+        config(['kafka.message_id_key' => 'x-message-id']);
+
+        $message = new Message;
+
+        $this->assertArrayHasKey('x-message-id', $message->getHeaders());
+        $this->assertSame($message->getHeaders()['x-message-id'], $message->getMessageIdentifier());
+    }
+
     private function expectedMessage(array $headers = [], mixed $body = [], mixed $key = null): Message
     {
         return new Message(

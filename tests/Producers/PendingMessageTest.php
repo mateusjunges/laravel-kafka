@@ -2,6 +2,7 @@
 
 namespace Junges\Kafka\Tests\Producers;
 
+use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\Message;
 use Junges\Kafka\Tests\LaravelKafkaTestCase;
@@ -64,4 +65,34 @@ final class PendingMessageTest extends LaravelKafkaTestCase
         $this->assertSame('refunds', Kafka::publish()->onTopic('refunds')->withMessage(Message::create('payments'))->getMessage()->getTopicName());
         $this->assertSame('refunds', Kafka::publish()->withMessage(Message::create('payments'))->onTopic('refunds')->getMessage()->getTopicName());
     }
+
+    #[Test]
+    public function it_creates_the_message_bound_to_the_producer_message_contract(): void
+    {
+        $this->app->bind(ProducerMessage::class, fn () => new TenantProducerMessage);
+
+        $this->assertInstanceOf(TenantProducerMessage::class, Kafka::publish('orders')->getMessage());
+    }
+
+    #[Test]
+    public function it_creates_the_message_given_as_the_producer_message_instance(): void
+    {
+        $this->app->instance(ProducerMessage::class, $message = new TenantProducerMessage);
+
+        $this->assertInstanceOf(TenantProducerMessage::class, Kafka::publish('orders')->getMessage());
+    }
+
+    #[Test]
+    public function changes_made_after_sending_do_not_change_the_message_sent(): void
+    {
+        $pending = Kafka::publish('orders')->withBody(['id' => 1]);
+
+        $sent = $pending->getMessage();
+        $pending->withBody(['id' => 2]);
+
+        $this->assertSame(['id' => 1], $sent->getBody());
+        $this->assertSame(['id' => 2], $pending->getMessage()->getBody());
+    }
 }
+
+final class TenantProducerMessage extends Message {}

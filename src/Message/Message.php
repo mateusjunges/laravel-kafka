@@ -3,9 +3,9 @@
 namespace Junges\Kafka\Message;
 
 use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Support\Str;
 use Junges\Kafka\AbstractMessage;
 use Junges\Kafka\Contracts\ProducerMessage;
+use Junges\Kafka\Support\MessageId;
 
 class Message extends AbstractMessage implements Arrayable, ProducerMessage
 {
@@ -22,7 +22,7 @@ class Message extends AbstractMessage implements Arrayable, ProducerMessage
     ) {
         parent::__construct($topicName, $partition, $headers, $body, $key);
 
-        $this->headers[config('kafka.message_id_key')] ??= Str::uuid()->toString();
+        $this->headers[static::messageIdKey()] ??= MessageId::generate();
     }
 
     /** Creates a new message instance.*/
@@ -34,7 +34,7 @@ class Message extends AbstractMessage implements Arrayable, ProducerMessage
     /** Set the message headers. The message id is kept, unless the given headers contain one. */
     public function withHeaders(array $headers = []): self
     {
-        $idKey = config('kafka.message_id_key');
+        $idKey = static::messageIdKey();
 
         $this->headers = [$idKey => $this->headers[$idKey], ...$headers];
 
