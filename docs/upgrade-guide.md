@@ -10,8 +10,9 @@ Version 3.0 has many breaking changes. The ones most likely to affect your appli
 - **Connections**: the configuration file now defines named connections. Publish the new configuration file and move your settings into it, see [connections](#connections).
 - **Publishing**: `Kafka::publish()` receives the topic instead of the broker, is asynchronous, `withKafkaKey()` and `usingSerializer()` were renamed to `withKey()` and `withSerializer()`, and `withBodyKey()` was removed in favor of `withBody()`. See [publishing messages](#publishing-messages).
 - **Failed messages**: without a dead letter queue, a failed message now stops the consumer instead of being skipped. Call `skipFailedMessages()` to keep the v2 behavior, see [failed messages](#failed-messages).
-- **The `kafka:consume` command** now runs consumer classes, see [the kafka:consume command](#the-kafkaconsume-command).
+- **The `kafka:consume` command** now runs consumer classes, and consumers started without `--groupId` must keep the `anonymous` group, see [the kafka:consume command](#the-kafkaconsume-command).
 - **Handlers**: the `Junges\Kafka\Contracts\MessageConsumer` argument of handlers was renamed to `Junges\Kafka\Contracts\Consumer`, see [consumer contracts and handlers](#consumer-contracts-and-handlers).
+- **Queued handlers**: handlers implementing `ShouldQueue` are no longer dispatched to the queue, and run in the consumer without any error, see [queued handlers](#queued-handlers).
 
 Changes that affect fewer applications:
 
@@ -29,7 +30,11 @@ The package ships a `laravel-kafka-v3-upgrade` skill, which guides AI agents thr
 
 ### Requirements
 
-The minimum PHP version is now 8.3.
+The minimum PHP version is now 8.3. Laravel 12 or newer and the `rdkafka` extension 6.x are still required. Update the package with:
+
+```bash
+composer require mateusjunges/laravel-kafka:^3.0 --with-all-dependencies
+```
 
 ### Connections
 
@@ -55,7 +60,7 @@ php artisan vendor:publish --tag=laravel-kafka-config --force
 | `debug`, `partition`, `sleep_on_error` | Removed, they were not used. To enable librdkafka debug logging, set its `debug` option in `connections.default.options`, such as `'debug' => 'all'`. |
 | `cache_driver` | `cache_store`, which defaults to the default cache store of your application. |
 
-The default consumer group is now named after your application, the slug of `APP_NAME`, instead of `group`, so applications consuming from the same cluster don't share a group by accident. **If your consumers relied on the default group, set `KAFKA_CONSUMER_GROUP_ID=group` before upgrading**: a consumer in a new group has no committed offsets, so depending on `auto.offset.reset`, it would consume the topics again from the beginning, or skip the messages published while it was being deployed.
+The default consumer group is now named after your application, the slug of `APP_NAME`, instead of `group`, so applications consuming from the same cluster don't share a group by accident. **If your consumers relied on the default group, set `KAFKA_CONSUMER_GROUP_ID=group` before upgrading**: a consumer in a new group has no committed offsets, so depending on `auto.offset.reset`, it would consume the topics again from the beginning, or skip the messages published while it was being deployed. This does not apply to consumers started by the `kafka:consume` command without `--groupId`: they used the `anonymous` group, whatever `KAFKA_CONSUMER_GROUP_ID` was set to, see [the kafka:consume command](#the-kafkaconsume-command).
 
 Three environment variables were renamed. Rename them in your `.env` files and deployment configuration, as the old names are no longer read:
 
@@ -136,17 +141,64 @@ The consumer is now closed whenever `consume()` returns or throws, not only when
 
 ### The kafka:consume command
 
-The `kafka:consume` command now runs consumer classes, which extend `Junges\Kafka\KafkaConsumer`, instead of receiving the topics, the handler and the rest of the configuration as options. Its `--topics`, `--consumer`, `--deserializer`, `--groupId`, `--commit`, `--dlq`, `--maxMessage`, `--maxTime` and `--securityProtocol` options were removed, along with the `Junges\Kafka\Console\Commands\KafkaConsumer\Options` class. Move the configuration to a consumer class, which you can create with `php artisan make:kafka-consumer`:
+The `kafka:consume` command now runs consumer classes, which extend `Junges\Kafka\KafkaConsumer`, instead of receiving the topics, the handler and the rest of the configuration as options. Its v2 options were removed, along with the `Junges\Kafka\Console\Commands\KafkaConsumer\Options` class. Move the configuration to a consumer class, which you can create with `php artisan make:kafka-consumer`:
 
 ```bash
 # v2.x
-php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq
+php artisan kafka:consume --topics=orders --consumer="App\Handlers\OrderHandler" --groupId=orders --dlq=orders-dlq --maxMessage=1000
 
 # v3.0
-php artisan kafka:consume OrdersConsumer
+php artisan kafka:consume OrdersConsumer --max-messages=1000
 ```
 
-The `--max-messages`, `--max-time` and `--stop-when-empty` options are still available. The command now writes a line for each message, like `queue:work`, and exits with a failure status code when consuming fails, instead of throwing the exception. See [consumer classes](/consuming-messages/class-structure) for details.
+```php
+namespace App\Kafka\Consumers;
+
+use Junges\Kafka\Contracts\Consumer;
+use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\KafkaConsumer;
+
+class OrdersConsumer extends KafkaConsumer
+{
+    public function topics(): array
+    {
+        return ['orders'];
+    }
+
+    public function group(): ?string
+    {
+        return 'orders';
+    }
+
+    public function dlq(): ?string
+    {
+        return 'orders-dlq';
+    }
+
+    public function handle(ConsumerMessage $message, Consumer $consumer): void
+    {
+        // The code of the v2 handler class.
+    }
+}
+```
+
+Each v2 option moves to the consumer class, to the connection, or to a renamed option of the command:
+
+| v2.x | v3.0 |
+| --- | --- |
+| `--topics` | The `topics()` method. |
+| `--consumer` | The `handle()` method, with the code of the handler class. |
+| `--groupId` | The `group()` method. |
+| `--dlq` | The `dlq()` method. |
+| `--deserializer` | The `consumer.deserializer` key of the connection, or `$builder->withDeserializer()` in the `configure()` method. |
+| `--securityProtocol` | The `security_protocol` key of the connection. |
+| `--commit` | Removed, see [committers](#committers). |
+| `--maxMessage` | The `--max-messages` option. |
+| `--maxTime` | The `--max-time` option. |
+
+**If you ran `kafka:consume` without `--groupId`, return `'anonymous'` from `group()`.** In v2, the command used the `anonymous` group when `--groupId` was not given, ignoring `KAFKA_CONSUMER_GROUP_ID`. A consumer class without `group()` uses the group of the connection instead, which has no committed offsets, so depending on `auto.offset.reset`, it would consume the topics again from the beginning, or skip the messages published while it was being deployed.
+
+The new `--stop-when-empty` option stops the consumer once there are no messages left. The command now writes a line for each message, like `queue:work`, and exits with a failure status code when consuming fails, instead of throwing the exception. See [consumer classes](/consuming-messages/class-structure) for details.
 
 ### Restarting consumers
 
@@ -180,6 +232,37 @@ The names of the consumer types were cleaned up:
 -function (ConsumerMessage $message, MessageConsumer $consumer) {
 +function (ConsumerMessage $message, Consumer $consumer) {
 ```
+
+### Queued handlers
+
+Handlers implementing `Illuminate\Contracts\Queue\ShouldQueue` are no longer dispatched to the queue, along with the `Junges\Kafka\Consumers\DispatchQueuedHandler` job. **They now run in the consumer process without any error**, as nothing checks for the interface anymore, so search your handlers for `ShouldQueue`. To keep handling the messages on the queue, dispatch your own job from the handler, with the data it needs:
+
+```php
+// v2.x
+class OrderHandler implements Handler, ShouldQueue
+{
+    public function __invoke(ConsumerMessage $message, MessageConsumer $consumer): void
+    {
+        // Process the order...
+    }
+
+    public function onQueue(): string
+    {
+        return 'orders';
+    }
+}
+
+// v3.0
+class OrderHandler implements Handler
+{
+    public function __invoke(ConsumerMessage $message, Consumer $consumer): void
+    {
+        ProcessOrder::dispatch($message->getBody())->onQueue('orders');
+    }
+}
+```
+
+As in v2, the offset of the message is stored once the job is dispatched, not once it is processed, so a job that fails is handled by the queue, not by the consumer. The consumer middlewares now run before the job is dispatched, instead of inside it.
 
 ### Middlewares
 
