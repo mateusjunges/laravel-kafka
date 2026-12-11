@@ -106,6 +106,20 @@ Kafka reports some transaction errors as temporary. When starting or committing 
 Kafka::connection('payments')->transaction($callback, attempts: 5);
 ```
 
+Initializing transactions, which happens before the first one, and committing or aborting a transaction wait for the transaction coordinator of the cluster, and for a commit, for its messages to be delivered. Each of these calls waits for up to 30 seconds by default, and a timeout is retried like the other retriable errors, so a transaction can block for several times that long on an unreachable cluster. Keep this in mind for web requests and queued jobs with their own timeouts. You can change how long to wait with the `transaction_timeout_ms` key of the `producer` configuration of the connection:
+
+```php
+'payments' => [
+    'brokers' => env('KAFKA_BROKERS'),
+    'producer' => [
+        'transaction_timeout_ms' => 60000,
+        'options' => ['transactional.id' => 'payments-'.gethostname().'-'.getmypid()],
+    ],
+],
+```
+
+When a commit times out on every attempt, `transaction` throws a `TransactionShouldBeRetriedException`, but the commit may still succeed in the background, so retrying the whole transaction could publish its messages twice. The connection then replaces its producer, and Kafka completes or aborts the pending transaction once the new producer starts its first transaction.
+
 As the callback may run more than once, avoid side effects in it other than publishing messages. Kafka allows a single producer at a time for each `transactional.id`: when a producer starts a transaction, older producers using the same id are fenced off and their transactions fail. Every process publishing transactions, such as each PHP-FPM worker or queue worker, must therefore use its own id, which is why the example includes the host name and the process id.
 
 Some errors are fatal, such as a producer being fenced off: `transaction` throws them without aborting the transaction, usually as a `Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException`, as the producer can't be used anymore. The connection then discards that producer, so the next message or transaction on it uses a new one. Transactions can't be nested: calling `transaction` from the callback of another transaction on the same connection throws a `LogicException`.

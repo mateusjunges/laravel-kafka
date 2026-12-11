@@ -86,6 +86,7 @@ class Config
         public readonly int $flushRetries = 10,
         public readonly int $flushTimeoutInMs = 1000,
         public readonly int $flushRetrySleepInMs = 100,
+        public readonly int $transactionTimeoutInMs = 30000,
         public readonly int $consumerTimeoutInMs = 2000,
         private readonly bool|Closure $skipFailedMessages = false,
         private readonly int $failedMessageRetries = 0,
@@ -103,6 +104,10 @@ class Config
 
         if ($maxTime !== null && $maxTime < 1) {
             throw new InvalidArgumentException("The consumer can only stop after at least 1 second, [{$maxTime}] given.");
+        }
+
+        if ($transactionTimeoutInMs < 1) {
+            throw new InvalidArgumentException("The transaction timeout must be at least 1 millisecond, [{$transactionTimeoutInMs}] given.");
         }
     }
 

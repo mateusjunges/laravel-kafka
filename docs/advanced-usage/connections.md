@@ -67,6 +67,7 @@ Kafka::connection('analytics')->consumer(['page-views'])
 | `producer.flush_timeout_ms` | How long to wait for queued messages to be delivered when flushing the producer. |
 | `producer.flush_retries` | How many times to retry flushing before giving up. |
 | `producer.flush_retry_sleep_ms` | How long to wait between flush retries. |
+| `producer.transaction_timeout_ms` | How long to wait for Kafka when initializing, committing or aborting a transaction. Defaults to 30 seconds. |
 | `consumer.group_id` | The default consumer group id. |
 | `consumer.auto_commit` | Whether consumers commit offsets automatically after handling each message. |
 | `consumer.timeout_ms` | How long the consumer waits for a message before polling again. |

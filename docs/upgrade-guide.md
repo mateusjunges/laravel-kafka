@@ -102,6 +102,8 @@ The `Junges\Kafka\Producers\Builder` class and the `Junges\Kafka\Contracts\Messa
 
 Publishing through a connection with a `transactional.id` outside of `transaction()` now throws a `Junges\Kafka\Exceptions\Transactions\TransactionRequired` exception, which extends `LogicException`, instead of an `RdKafka\Exception` with the message "Local: Erroneous state". Faked connections throw it as well.
 
+Initializing, committing and aborting transactions now wait for up to 30 seconds by default, instead of 1 second, which could time out on clusters with more latency. The timeout is set with the new `producer.transaction_timeout_ms` key of the connection, and the `$timeoutInMilliseconds` argument of the `beginTransaction()`, `commitTransaction()` and `abortTransaction()` methods of the producer contract now defaults to `null`, which uses that key. Custom implementations of the contract must update their signatures.
+
 Transaction errors that are neither retriable, nor require an abort, nor fatal are now thrown as the original `RdKafka\KafkaErrorException`, instead of a `TransactionFatalErrorException`, as the producer can still be used.
 
 ### Consuming messages

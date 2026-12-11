@@ -251,6 +251,7 @@ class Connection
                 flushRetries: $connection->flushRetries,
                 flushTimeoutInMs: $connection->flushTimeoutInMs,
                 flushRetrySleepInMs: $connection->flushRetrySleepInMs,
+                transactionTimeoutInMs: $connection->transactionTimeoutInMs,
                 connection: $connection->name,
             ),
             'serializer' => app($connection->serializer ?? MessageSerializer::class),
@@ -295,15 +296,27 @@ class Connection
             // error while the transaction coordinator is not available yet, for instance on a new cluster.
             retry($attempts, fn () => $producer->beginTransaction(), when: $retriable);
 
+            $committing = false;
+
             try {
                 $result = $callback($this);
 
+                $committing = true;
                 retry($attempts, fn () => $producer->commitTransaction(), when: $retriable);
 
                 return $result;
             } catch (Throwable $exception) {
                 // After a fatal error, the producer can't be used anymore, so there is no transaction left to abort.
                 if ($producer->hasFatalError()) {
+                    throw $exception;
+                }
+
+                // A commit that timed out on every attempt is still running in librdkafka, which rejects anything
+                // else until it ends, and may still succeed. The producer is replaced, and the new one makes Kafka
+                // complete or abort the pending transaction when it initializes its transactions.
+                if ($committing && $retriable($exception)) {
+                    $this->discardProducer($producer);
+
                     throw $exception;
                 }
 
@@ -322,7 +335,19 @@ class Connection
         try {
             retry($attempts, fn () => $producer->abortTransaction(), when: fn (Throwable $exception) => $exception instanceof TransactionShouldBeRetriedException);
         } catch (Throwable $exception) {
+            // Like a commit, an abort that timed out on every attempt is still running, so the producer is replaced.
+            if ($exception instanceof TransactionShouldBeRetriedException) {
+                $this->discardProducer($producer);
+            }
+
             report($exception);
+        }
+    }
+
+    private function discardProducer(ProducerContract $producer): void
+    {
+        if ($this->producer === $producer) {
+            $this->producer = null;
         }
     }
 }

@@ -15,11 +15,11 @@ trait ManagesTransactions
      * @throws TransactionFatalErrorException
      * @throws TransactionShouldBeAbortedException
      */
-    public function beginTransaction(int $timeoutInMilliseconds = 1000): void
+    public function beginTransaction(?int $timeoutInMilliseconds = null): void
     {
         try {
             if (! $this->transactionInitialized) {
-                $this->producer->initTransactions($timeoutInMilliseconds);
+                $this->producer->initTransactions($timeoutInMilliseconds ?? $this->config->transactionTimeoutInMs);
                 $this->transactionInitialized = true;
             }
 
@@ -35,13 +35,13 @@ trait ManagesTransactions
      * @throws TransactionFatalErrorException
      * @throws TransactionShouldBeAbortedException
      */
-    public function abortTransaction(int $timeoutInMilliseconds = 1000): void
+    public function abortTransaction(?int $timeoutInMilliseconds = null): void
     {
         // librdkafka stops accepting messages once the transaction is being aborted or committed, even if that fails.
         $this->inTransaction = false;
 
         try {
-            $this->producer->abortTransaction($timeoutInMilliseconds);
+            $this->producer->abortTransaction($timeoutInMilliseconds ?? $this->config->transactionTimeoutInMs);
         } catch (KafkaErrorException $exception) {
             $this->handleTransactionException($exception);
         }
@@ -52,12 +52,12 @@ trait ManagesTransactions
      * @throws TransactionFatalErrorException
      * @throws TransactionShouldBeAbortedException
      */
-    public function commitTransaction(int $timeoutInMilliseconds = 1000): void
+    public function commitTransaction(?int $timeoutInMilliseconds = null): void
     {
         $this->inTransaction = false;
 
         try {
-            $this->producer->commitTransaction($timeoutInMilliseconds);
+            $this->producer->commitTransaction($timeoutInMilliseconds ?? $this->config->transactionTimeoutInMs);
         } catch (KafkaErrorException $exception) {
             $this->handleTransactionException($exception);
         }

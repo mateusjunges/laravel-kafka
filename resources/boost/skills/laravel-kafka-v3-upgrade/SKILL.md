@@ -69,6 +69,7 @@ composer require mateusjunges/laravel-kafka:^3.0 --with-all-dependencies
                    'flush_timeout_ms' => 1000,
                    'flush_retries' => 10,
                    'flush_retry_sleep_ms' => 100,
+                   'transaction_timeout_ms' => 30000,
                    'serializer' => null,
                    'options' => ['compression.codec' => env('KAFKA_COMPRESSION_TYPE', 'snappy')],
                ],

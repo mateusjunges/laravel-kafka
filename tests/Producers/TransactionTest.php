@@ -5,7 +5,9 @@ namespace Junges\Kafka\Tests\Producers;
 use Closure;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
+use InvalidArgumentException;
 use Junges\Kafka\Config\Config;
+use Junges\Kafka\Config\ConnectionConfig;
 use Junges\Kafka\Connection;
 use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException;
@@ -261,6 +263,128 @@ final class TransactionTest extends LaravelKafkaTestCase
         unset($producer);
 
         $this->assertNull($reference->get(), 'The librdkafka callbacks keep the producer alive.');
+    }
+
+    #[Test]
+    public function transactions_wait_30_seconds_for_kafka_by_default(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        $kafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $kafka->shouldReceive('initTransactions')->once()->with(30000);
+        $kafka->shouldReceive('commitTransaction')->once()->with(30000);
+        $kafka->shouldReceive('abortTransaction')->once()->with(30000);
+        $this->app->bind(KafkaProducer::class, fn () => $kafka);
+
+        Kafka::connection()->transaction(fn () => null);
+
+        try {
+            Kafka::connection()->transaction(fn () => throw new RuntimeException('The callback failed.'));
+        } catch (RuntimeException) {
+        }
+    }
+
+    #[Test]
+    public function the_transaction_timeout_can_be_configured_and_overridden(): void
+    {
+        config(['kafka.connections.default.producer' => [
+            'transaction_timeout_ms' => 45000,
+            'options' => ['transactional.id' => 'app'],
+        ]]);
+
+        $kafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $kafka->shouldReceive('initTransactions')->once()->with(45000);
+        $kafka->shouldReceive('commitTransaction')->once()->with(45000);
+        $kafka->shouldReceive('commitTransaction')->once()->with(6000);
+        $kafka->shouldReceive('abortTransaction')->once()->with(5000);
+        $this->app->bind(KafkaProducer::class, fn () => $kafka);
+
+        Kafka::connection()->transaction(fn () => null);
+
+        $producer = Kafka::connection()->producer();
+        $producer->beginTransaction();
+        $producer->abortTransaction(5000);
+        $producer->beginTransaction();
+        $producer->commitTransaction(6000);
+    }
+
+    #[Test]
+    public function the_producer_is_replaced_when_the_commit_times_out_on_every_attempt(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        $timedOut = new KafkaErrorException('Timed out', RD_KAFKA_RESP_ERR__TIMED_OUT, 'timed out', false, true, false);
+
+        $stuckKafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $stuckKafka->shouldReceive('initTransactions')->once();
+        $stuckKafka->shouldReceive('commitTransaction')->times(3)->andThrow($timedOut);
+        $stuckKafka->shouldNotReceive('abortTransaction');
+
+        $newKafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $newKafka->shouldReceive('initTransactions')->once();
+        $newKafka->shouldReceive('commitTransaction')->once();
+
+        $instances = [$stuckKafka, $newKafka];
+        $this->app->bind(KafkaProducer::class, function () use (&$instances) {
+            return array_shift($instances);
+        });
+
+        try {
+            Kafka::connection()->transaction(fn () => null);
+            $this->fail('The commit did not time out.');
+        } catch (TransactionShouldBeRetriedException) {
+        }
+
+        $this->assertSame('done', Kafka::connection()->transaction(fn () => 'done'));
+    }
+
+    #[Test]
+    public function the_producer_is_replaced_when_the_abort_times_out_on_every_attempt(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        $timedOut = new KafkaErrorException('Timed out', RD_KAFKA_RESP_ERR__TIMED_OUT, 'timed out', false, true, false);
+
+        $stuckKafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $stuckKafka->shouldReceive('initTransactions')->once();
+        $stuckKafka->shouldReceive('abortTransaction')->times(3)->andThrow($timedOut);
+
+        $newKafka = $this->mockTransactionalKafka(m::mock(ProducerTopic::class));
+        $newKafka->shouldReceive('initTransactions')->once();
+        $newKafka->shouldReceive('commitTransaction')->once();
+
+        $instances = [$stuckKafka, $newKafka];
+        $this->app->bind(KafkaProducer::class, function () use (&$instances) {
+            return array_shift($instances);
+        });
+
+        Exceptions::fake();
+
+        try {
+            Kafka::connection()->transaction(fn () => throw new RuntimeException('The callback failed.'));
+        } catch (RuntimeException) {
+        }
+
+        Exceptions::assertReported(TransactionShouldBeRetriedException::class);
+        $this->assertSame('done', Kafka::connection()->transaction(fn () => 'done'));
+    }
+
+    #[Test]
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function the_transaction_timeout_must_be_at_least_one_millisecond(int $timeout): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("The transaction timeout of the Kafka connection [default] must be at least 1 millisecond, [{$timeout}] given.");
+
+        ConnectionConfig::fromArray('default', ['brokers' => 'broker', 'producer' => ['transaction_timeout_ms' => $timeout]]);
+    }
+
+    #[Test]
+    public function an_empty_transaction_timeout_uses_the_default(): void
+    {
+        $this->assertSame(30000, ConnectionConfig::fromArray('default', ['brokers' => 'broker', 'producer' => ['transaction_timeout_ms' => '']])->transactionTimeoutInMs);
+        $this->assertSame(45000, ConnectionConfig::fromArray('default', ['brokers' => 'broker', 'producer' => ['transaction_timeout_ms' => '45000']])->transactionTimeoutInMs);
     }
 
     #[Test]

@@ -60,17 +60,17 @@ class ProducerFake implements Producer
         return false;
     }
 
-    public function beginTransaction(int $timeoutInMilliseconds = 1000): void
+    public function beginTransaction(?int $timeoutInMilliseconds = null): void
     {
         $this->inTransaction = true;
     }
 
-    public function abortTransaction(int $timeoutInMilliseconds = 1000): void
+    public function abortTransaction(?int $timeoutInMilliseconds = null): void
     {
         $this->inTransaction = false;
     }
 
-    public function commitTransaction(int $timeoutInMilliseconds = 1000): void
+    public function commitTransaction(?int $timeoutInMilliseconds = null): void
     {
         $this->inTransaction = false;
     }
