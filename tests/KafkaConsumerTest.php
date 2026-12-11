@@ -3,12 +3,15 @@
 namespace Junges\Kafka\Tests;
 
 use Closure;
+use Illuminate\Support\Sleep;
 use InvalidArgumentException;
+use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Tests\Fakes\FakeKafkaConsumer;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use stdClass;
 
 final class KafkaConsumerTest extends LaravelKafkaTestCase
@@ -66,12 +69,55 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    public function a_consumer_must_try_each_message_at_least_once(): void
+    #[TestWith([0])]
+    #[TestWith([-1])]
+    public function a_consumer_must_try_each_message_at_least_once(int $tries): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('The ['.FakeKafkaConsumer::class.'] consumer must try each message at least once, [0] given.');
+        $this->expectExceptionMessage('The ['.FakeKafkaConsumer::class."] consumer must try each message at least once, [{$tries}] given.");
 
-        Kafka::consumerFor(new FakeKafkaConsumer(['tries' => 0]));
+        Kafka::consumerFor(new FakeKafkaConsumer(['tries' => $tries]));
+    }
+
+    #[Test]
+    #[TestWith([-5, '-5'])]
+    #[TestWith([[1, -1], '-1'])]
+    #[TestWith([[1, '5'], "'5'"])]
+    public function the_backoff_must_be_made_of_non_negative_whole_seconds(int|array $backoff, string $invalid): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The backoff of the ['.FakeKafkaConsumer::class."] consumer must be made of non negative whole numbers of seconds, [{$invalid}] given.");
+
+        Kafka::consumerFor(new FakeKafkaConsumer(['tries' => 2, 'backoff' => $backoff]));
+    }
+
+    #[Test]
+    public function the_consumer_waits_for_the_backoff_in_seconds_and_repeats_its_last_value(): void
+    {
+        Sleep::fake();
+        Kafka::fake();
+        Kafka::shouldReceiveMessages(new ConsumedMessage('orders', body: ['fails']));
+
+        $consumer = new FakeKafkaConsumer(['tries' => 4, 'backoff' => [1, 5], 'failingOffsets' => [0], 'skipFailedMessages' => true]);
+
+        Kafka::consumerFor($consumer)->build()->consume();
+
+        Sleep::assertSequence([Sleep::for(1)->second(), Sleep::for(5)->seconds(), Sleep::for(5)->seconds()]);
+    }
+
+    #[Test]
+    public function the_configure_method_can_replace_the_retries_of_the_class(): void
+    {
+        $consumer = new FakeKafkaConsumer([
+            'tries' => 4,
+            'backoff' => 2,
+            'configure' => fn (Builder $builder) => $builder->retryFailedMessages(1, backoffInMs: 250),
+        ]);
+
+        $builder = Kafka::consumerFor($consumer);
+
+        $this->assertSame(1, $this->getPropertyWithReflection('failedMessageRetries', $builder));
+        $this->assertSame(250, $this->getPropertyWithReflection('failedMessageRetryBackoff', $builder));
     }
 
     #[Test]

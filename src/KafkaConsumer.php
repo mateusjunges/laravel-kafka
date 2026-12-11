@@ -56,7 +56,8 @@ abstract class KafkaConsumer
 
     /**
      * Get how many times a message may be handled before it is handled as failed, including the first attempt,
-     * like the $tries of a queued job. The attempt number is available through the getAttempts() method.
+     * like the $tries of a queued job. Unlike a job, it must be at least 1, as a message that is retried forever
+     * blocks its partition. The attempt number is available through the getAttempts() method of the message.
      */
     public function tries(): int
     {
@@ -132,7 +133,7 @@ abstract class KafkaConsumer
         $tries = $this->tries();
 
         if ($tries < 1) {
-            throw new InvalidArgumentException('The ['.static::class."] consumer must try each message at least once, [{$tries}] given.");
+            throw new InvalidArgumentException('The ['.static::class."] consumer must try each message at least once, [{$tries}] given. Messages can't be retried forever, as they block their partition.");
         }
 
         return $tries - 1;
@@ -143,8 +144,12 @@ abstract class KafkaConsumer
     {
         $backoff = $this->backoff();
 
-        return is_array($backoff)
-            ? array_map(fn (mixed $seconds) => is_int($seconds) ? $seconds * 1000 : $seconds, $backoff)
-            : $backoff * 1000;
+        foreach ((array) $backoff as $seconds) {
+            if (! is_int($seconds) || $seconds < 0) {
+                throw new InvalidArgumentException('The backoff of the ['.static::class.'] consumer must be made of non negative whole numbers of seconds, ['.var_export($seconds, true).'] given.');
+            }
+        }
+
+        return is_array($backoff) ? array_map(fn (int $seconds) => $seconds * 1000, $backoff) : $backoff * 1000;
     }
 }
