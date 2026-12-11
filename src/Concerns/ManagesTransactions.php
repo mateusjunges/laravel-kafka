@@ -24,6 +24,7 @@ trait ManagesTransactions
             }
 
             $this->producer->beginTransaction();
+            $this->inTransaction = true;
         } catch (KafkaErrorException $exception) {
             $this->handleTransactionException($exception);
         }
@@ -38,6 +39,7 @@ trait ManagesTransactions
     {
         try {
             $this->producer->abortTransaction($timeoutInMilliseconds);
+            $this->inTransaction = false;
         } catch (KafkaErrorException $exception) {
             $this->handleTransactionException($exception);
         }
@@ -52,6 +54,7 @@ trait ManagesTransactions
     {
         try {
             $this->producer->commitTransaction($timeoutInMilliseconds);
+            $this->inTransaction = false;
         } catch (KafkaErrorException $exception) {
             $this->handleTransactionException($exception);
         }
@@ -82,6 +85,7 @@ trait ManagesTransactions
 
         $this->hasFatalError = true;
         $this->transactionInitialized = false;
+        $this->inTransaction = false;
 
         throw TransactionFatalErrorException::new($exception);
     }

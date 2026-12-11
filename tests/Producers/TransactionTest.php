@@ -2,9 +2,13 @@
 
 namespace Junges\Kafka\Tests\Producers;
 
+use Closure;
+use Illuminate\Support\Facades\Event;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Connection;
+use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Exceptions\Transactions\TransactionFatalErrorException;
+use Junges\Kafka\Exceptions\Transactions\TransactionRequired;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeAbortedException;
 use Junges\Kafka\Exceptions\Transactions\TransactionShouldBeRetriedException;
 use Junges\Kafka\Facades\Kafka;
@@ -267,6 +271,56 @@ final class TransactionTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function messages_of_a_transactional_connection_can_only_be_published_inside_a_transaction(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        Event::fake([PublishingMessage::class]);
+
+        $topic = m::mock(ProducerTopic::class);
+        $topic->shouldReceive('producev')->twice();
+
+        $kafka = $this->mockTransactionalKafka($topic);
+        $kafka->shouldReceive('initTransactions')->once();
+        $kafka->shouldReceive('commitTransaction')->once();
+        $kafka->shouldReceive('abortTransaction')->once();
+        $this->app->bind(KafkaProducer::class, fn () => $kafka);
+
+        $connection = Kafka::connection();
+        $publish = fn () => $connection->publish('ledger')->withBody(['amount' => 10])->send();
+
+        $this->assertRequiresTransaction($publish, 'before the first transaction');
+        $this->assertRequiresTransaction(fn () => $connection->publishSync('ledger')->withBody(['amount' => 10])->send(), 'synchronously');
+        Event::assertNotDispatched(PublishingMessage::class);
+
+        $connection->transaction($publish);
+        $this->assertRequiresTransaction($publish, 'after a committed transaction');
+
+        try {
+            $connection->transaction(function () use ($publish) {
+                $publish();
+
+                throw new RuntimeException('The callback failed.');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->assertRequiresTransaction($publish, 'after an aborted transaction');
+    }
+
+    #[Test]
+    public function faked_transactional_connections_only_publish_inside_a_transaction(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
+
+        Kafka::fake();
+
+        $this->assertRequiresTransaction(fn () => Kafka::connection()->publish('ledger')->withBody(['amount' => 10])->send(), 'with the fake');
+
+        Kafka::assertNothingPublished();
+    }
+
+    #[Test]
     public function transactions_can_be_used_with_the_kafka_fake(): void
     {
         config(['kafka.connections.default.producer.options' => ['transactional.id' => 'app']]);
@@ -302,6 +356,17 @@ final class TransactionTest extends LaravelKafkaTestCase
         $kafka->shouldReceive('beginTransaction');
 
         return $kafka;
+    }
+
+    private function assertRequiresTransaction(Closure $publish, string $when): void
+    {
+        try {
+            $publish();
+            $this->fail("A message was published outside a transaction {$when}.");
+        } catch (TransactionRequired $exception) {
+            $this->assertInstanceOf(LogicException::class, $exception);
+            $this->assertStringContainsString('The [default] Kafka connection has a [transactional.id]', $exception->getMessage());
+        }
     }
 
     /** Throw the exception the given number of times, and then succeed. */

@@ -18,6 +18,7 @@ use Junges\Kafka\Events\PublishingMessage;
 use Junges\Kafka\Events\StatisticsReported;
 use Junges\Kafka\Exceptions\CouldNotPublishMessage;
 use Junges\Kafka\Exceptions\MessageNotDelivered;
+use Junges\Kafka\Exceptions\Transactions\TransactionRequired;
 use RdKafka\Conf;
 use RdKafka\Exception as RdKafkaException;
 use RdKafka\Message;
@@ -31,6 +32,12 @@ class Producer implements ProducerContract
     use ManagesTransactions;
 
     public bool $transactionInitialized = false;
+
+    /** Whether a transaction was started and not committed or aborted yet. */
+    private bool $inTransaction = false;
+
+    /** Whether the producer has a transactional id, so it can only publish messages inside a transaction. */
+    private readonly bool $transactional;
 
     private bool $hasFatalError = false;
 
@@ -58,6 +65,7 @@ class Producer implements ProducerContract
     ) {
         $this->dispatcher = App::make(Dispatcher::class);
         $this->messageIdKey = config('kafka.message_id_key');
+        $this->transactional = isset($this->config->getProducerOptions()['transactional.id']);
         $this->producer = app(KafkaProducer::class, [
             'conf' => $this->getConf($this->config->getProducerOptions()),
         ]);
@@ -80,6 +88,10 @@ class Producer implements ProducerContract
     /** {@inheritDoc} */
     public function produce(ProducerMessage $message, ?MessageSerializer $serializer = null): void
     {
+        if ($this->transactional && ! $this->inTransaction) {
+            throw TransactionRequired::forConnection($this->config->getConnectionName());
+        }
+
         $this->dispatcher->dispatch(new PublishingMessage($message, $this->config->getConnectionName()));
 
         $topic = $this->topics[$message->getTopicName()] ??= $this->producer->newTopic($message->getTopicName());
