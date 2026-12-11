@@ -3,6 +3,7 @@
 namespace Junges\Kafka\Support\Testing\Fakes;
 
 use Illuminate\Support\Collection;
+use Junges\Kafka\AbstractMessage;
 use Junges\Kafka\Config\ConnectionConfig;
 use Junges\Kafka\Connection;
 use Junges\Kafka\Contracts\ConsumerMessage;
@@ -145,7 +146,7 @@ class KafkaFake extends Factory
     /** Messages are compared without their id, which is generated for every message. */
     private function withoutMessageId(array $message): array
     {
-        unset($message['headers'][config('kafka.message_id_key')]);
+        unset($message['headers'][AbstractMessage::messageIdKey()]);
 
         return $message;
     }

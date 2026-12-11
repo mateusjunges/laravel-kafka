@@ -17,8 +17,8 @@ use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Factory;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Message\Deserializers\JsonDeserializer;
-use Junges\Kafka\Message\Message;
 use Junges\Kafka\Message\Serializers\JsonSerializer;
+use Junges\Kafka\Producers\PendingMessage;
 use Override;
 use Throwable;
 
@@ -56,7 +56,7 @@ class LaravelKafkaServiceProvider extends ServiceProvider
 
         $this->app->bind(MessageDeserializer::class, fn () => new JsonDeserializer);
 
-        $this->app->bind(ProducerMessage::class, fn () => new Message);
+        $this->app->bind(ProducerMessage::class, PendingMessage::defaultMessageBinding());
 
         $this->app->bind(ConsumerMessage::class, fn ($app, array $parameters) => new ConsumedMessage(...$parameters));
 

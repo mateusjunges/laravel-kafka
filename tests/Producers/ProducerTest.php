@@ -269,6 +269,81 @@ final class ProducerTest extends LaravelKafkaTestCase
         Event::assertNotDispatched(CouldNotPublishMessageEvent::class);
     }
 
+    #[Test]
+    public function producer_events_are_dispatched_to_their_listeners(): void
+    {
+        $this->mockKafkaProducer();
+
+        $dispatched = [];
+        Event::listen(PublishingMessage::class, function () use (&$dispatched) {
+            $dispatched[] = PublishingMessage::class;
+        });
+        Event::listen(MessagePublished::class, function () use (&$dispatched) {
+            $dispatched[] = MessagePublished::class;
+        });
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+        $producer->produce(Message::create('test-topic'));
+
+        $this->assertSame([PublishingMessage::class, MessagePublished::class], $dispatched);
+    }
+
+    #[Test]
+    public function producer_events_are_dispatched_to_wildcard_listeners(): void
+    {
+        $this->mockKafkaProducer();
+
+        $dispatched = [];
+        Event::listen('Junges\\Kafka\\Events\\*', function (string $event) use (&$dispatched) {
+            $dispatched[] = $event;
+        });
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+        $producer->produce(Message::create('test-topic'));
+
+        $this->assertSame([PublishingMessage::class, MessagePublished::class], $dispatched);
+    }
+
+    #[Test]
+    public function delivered_messages_are_dispatched_to_their_listeners(): void
+    {
+        $this->mockKafkaProducer();
+
+        $delivered = [];
+        Event::listen(MessageDelivered::class, function (MessageDelivered $event) use (&$delivered) {
+            $delivered[] = $event->offset;
+        });
+
+        $producer = new Producer(new Config('broker', []), new JsonSerializer);
+
+        $report = new RdKafkaMessage;
+        $report->err = RD_KAFKA_RESP_ERR_NO_ERROR;
+        $report->topic_name = 'orders';
+        $report->partition = 0;
+        $report->offset = 7;
+        $report->opaque = '0';
+
+        $this->reportDelivery($producer, $report);
+
+        $this->assertSame([7], $delivered);
+    }
+
+    #[Test]
+    public function producer_events_are_dispatched_when_other_events_are_faked(): void
+    {
+        Event::fake([KafkaErrorOccurred::class]);
+        $this->mockKafkaProducer();
+
+        $dispatched = [];
+        Event::listen(MessagePublished::class, function () use (&$dispatched) {
+            $dispatched[] = MessagePublished::class;
+        });
+
+        (new Producer(new Config('broker', []), new JsonSerializer))->produce(Message::create('test-topic'));
+
+        $this->assertSame([MessagePublished::class], $dispatched);
+    }
+
     /** Mock the Kafka producer, running the callback when it is flushed, where librdkafka serves the delivery reports. */
     private function mockKafkaProducerReportingOnFlush(callable $onFlush): void
     {
