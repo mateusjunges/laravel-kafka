@@ -75,23 +75,89 @@ final class PendingMessageTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    public function it_creates_the_message_given_as_the_producer_message_instance(): void
+    public function it_copies_the_message_given_as_the_producer_message_instance(): void
     {
-        $this->app->instance(ProducerMessage::class, $message = new TenantProducerMessage);
+        $this->app->instance(ProducerMessage::class, $template = new TenantProducerMessage);
+
+        $first = Kafka::publish('orders')->withKey('order-1')->withBody(['id' => 1])->getMessage();
+        $second = Kafka::publish('orders')->getMessage();
+
+        $this->assertInstanceOf(TenantProducerMessage::class, $first);
+        $this->assertSame('order-1', $first->getKey());
+        $this->assertNull($second->getKey(), 'Changes to a pending message are not applied to the shared message.');
+        $this->assertSame([], $second->getBody());
+        $this->assertNull($template->getKey());
+    }
+
+    #[Test]
+    public function it_copies_the_message_of_a_singleton_binding(): void
+    {
+        $this->app->singleton(ProducerMessage::class, fn () => new TenantProducerMessage);
+
+        Kafka::publish('orders')->withKey('order-1')->getMessage();
+
+        $this->assertNull(Kafka::publish('orders')->getMessage()->getKey());
+    }
+
+    #[Test]
+    public function it_applies_the_extenders_of_the_producer_message_contract(): void
+    {
+        $this->app->extend(ProducerMessage::class, fn (ProducerMessage $message) => $message->withHeader('tenant', 'acme'));
+
+        $this->assertSame('acme', Kafka::publish('orders')->getMessage()->getHeaders()['tenant']);
+    }
+
+    #[Test]
+    public function it_runs_the_resolving_callbacks_of_the_types_a_message_is(): void
+    {
+        $this->app->afterResolving(Message::class, fn (Message $message) => $message->withHeader('tenant', 'acme'));
+
+        $this->assertSame('acme', Kafka::publish('orders')->getMessage()->getHeaders()['tenant']);
+    }
+
+    #[Test]
+    public function it_runs_the_global_resolving_callbacks(): void
+    {
+        $this->app->resolving(function (mixed $object) {
+            if ($object instanceof Message) {
+                $object->withHeader('tenant', 'acme');
+            }
+        });
+
+        $this->assertSame('acme', Kafka::publish('orders')->getMessage()->getHeaders()['tenant']);
+    }
+
+    #[Test]
+    public function it_resolves_the_class_the_producer_message_contract_is_an_alias_of(): void
+    {
+        $this->app->alias(TenantProducerMessage::class, ProducerMessage::class);
 
         $this->assertInstanceOf(TenantProducerMessage::class, Kafka::publish('orders')->getMessage());
     }
 
     #[Test]
-    public function changes_made_after_sending_do_not_change_the_message_sent(): void
+    public function changes_made_after_getting_the_message_do_not_change_it(): void
     {
         $pending = Kafka::publish('orders')->withBody(['id' => 1]);
 
-        $sent = $pending->getMessage();
+        $message = $pending->getMessage();
         $pending->withBody(['id' => 2]);
 
-        $this->assertSame(['id' => 1], $sent->getBody());
+        $this->assertSame(['id' => 1], $message->getBody());
         $this->assertSame(['id' => 2], $pending->getMessage()->getBody());
+    }
+
+    #[Test]
+    public function changes_made_after_sending_do_not_change_the_message_sent(): void
+    {
+        Kafka::fake();
+
+        $pending = Kafka::publish('orders')->withBody(['id' => 1]);
+        $pending->send();
+        $pending->withBody(['id' => 2])->send();
+
+        Kafka::assertPublished(fn ($message) => $message->getBody() === ['id' => 1]);
+        Kafka::assertPublished(fn ($message) => $message->getBody() === ['id' => 2]);
     }
 }
 

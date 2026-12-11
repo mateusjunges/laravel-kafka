@@ -5,6 +5,7 @@ namespace Junges\Kafka\Producers;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Events\Dispatcher as EventDispatcher;
 use Illuminate\Support\Facades\App;
+use Junges\Kafka\AbstractMessage;
 use Junges\Kafka\Concerns\ManagesTransactions;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Contracts\MessageSerializer;
@@ -64,7 +65,7 @@ class Producer implements ManagedProducer
         private readonly MessageSerializer $serializer,
     ) {
         $this->dispatcher = App::make(Dispatcher::class);
-        $this->messageIdKey = config('kafka.message_id_key');
+        $this->messageIdKey = AbstractMessage::messageIdKey();
         $this->transactional = $this->config->isTransactional();
         $this->producer = app(KafkaProducer::class, [
             'conf' => $this->getConf($this->config->getProducerOptions()),
@@ -261,13 +262,13 @@ class Producer implements ManagedProducer
     /**
      * Dispatching an event nobody listens to costs more than producing the message, and these events are dispatched
      * for every message, so they are only created and dispatched when they have listeners. Other dispatchers, like
-     * the one of Event::fake(), receive every event.
+     * the one of Event::fake() or subclasses of the framework's own, receive every event.
      *
      * @param  class-string  $event
      */
     private function listensTo(string $event): bool
     {
-        return ! $this->dispatcher instanceof EventDispatcher || $this->dispatcher->hasListeners($event);
+        return $this->dispatcher::class !== EventDispatcher::class || $this->dispatcher->hasListeners($event);
     }
 
     private function handleStatistics(mixed $kafka, string $statistics, int $length, ?callable $callback): void

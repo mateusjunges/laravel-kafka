@@ -4,12 +4,14 @@ namespace Junges\Kafka\Producers;
 
 use Closure;
 use Illuminate\Container\Container;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Traits\Conditionable;
 use Junges\Kafka\Connection;
 use Junges\Kafka\Contracts\MessageSerializer;
 use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Message\Message;
 use LogicException;
+use WeakMap;
 
 /**
  * Builds a message to publish. Changes are recorded, so they are kept when the message is replaced with withMessage(),
@@ -31,6 +33,9 @@ class PendingMessage
     private bool $ownsMessage = true;
 
     private static ?Closure $defaultMessageBinding = null;
+
+    /** @var WeakMap<Container, Closure(): bool>|null */
+    private static ?WeakMap $defaultMessageChecks = null;
 
     public function __construct(
         private readonly Connection $connection,
@@ -140,20 +145,65 @@ class PendingMessage
     }
 
     /**
-     * Resolving the message from the container costs more than publishing it, so while the contract is bound to
-     * the package's own binding, the message is created directly. Applications binding their own message class
-     * still get it.
+     * Changes are applied to the message right away, so a message shared by the container, like a singleton, is
+     * copied instead of changed.
      */
     private static function newMessage(): ProducerMessage
     {
         $container = Container::getInstance();
 
-        if (($container->getBindings()[ProducerMessage::class]['concrete'] ?? null) === self::defaultMessageBinding()
-            && ! $container->isShared(ProducerMessage::class)) {
+        if (self::createsDefaultMessage($container)) {
             return new Message;
         }
 
-        return $container->make(ProducerMessage::class);
+        return clone $container->make(ProducerMessage::class);
+    }
+
+    /**
+     * Resolving the message from the container costs more than publishing it, so the message is created directly
+     * when the container would return a new Message anyway: the contract keeps the binding of the package, and has
+     * no instance, alias, extender, deferred provider or resolving callback, for it or any type a Message is.
+     */
+    private static function createsDefaultMessage(Container $container): bool
+    {
+        self::$defaultMessageChecks ??= new WeakMap;
+
+        return (self::$defaultMessageChecks[$container] ??= self::defaultMessageCheck($container))();
+    }
+
+    /**
+     * The check reads the bindings and callbacks of the container, so it is bound to it, once per container, as
+     * it runs for every message published.
+     *
+     * @return Closure(): bool
+     */
+    private static function defaultMessageCheck(Container $container): Closure
+    {
+        $binding = self::defaultMessageBinding();
+        $types = [ProducerMessage::class, Message::class, ...class_parents(Message::class), ...class_implements(Message::class)];
+        $deferred = $container instanceof Application;
+
+        return Closure::bind(function () use ($binding, $types, $deferred): bool {
+            if (($this->bindings[ProducerMessage::class]['concrete'] ?? null) !== $binding
+                || ($this->bindings[ProducerMessage::class]['shared'] ?? false)
+                || isset($this->instances[ProducerMessage::class])
+                || isset($this->aliases[ProducerMessage::class])
+                || ($deferred && isset($this->deferredServices[ProducerMessage::class]))
+                || $this->globalBeforeResolvingCallbacks !== []
+                || $this->globalResolvingCallbacks !== []
+                || $this->globalAfterResolvingCallbacks !== []) {
+                return false;
+            }
+
+            foreach ($types as $type) {
+                if (isset($this->extenders[$type]) || isset($this->beforeResolvingCallbacks[$type])
+                    || isset($this->resolvingCallbacks[$type]) || isset($this->afterResolvingCallbacks[$type])) {
+                    return false;
+                }
+            }
+
+            return true;
+        }, $container, $container::class);
     }
 
     private function change(Closure $change): self

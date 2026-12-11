@@ -7,6 +7,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Junges\Kafka\AbstractMessage;
 use Junges\Kafka\Commit\DefaultCommitterFactory;
 use Junges\Kafka\Concerns\ProcessesMessages;
 use Junges\Kafka\Config\Config;
@@ -130,7 +131,7 @@ class Consumer implements ConsumerContract
 
         $this->committerFactory = $committerFactory ?? new DefaultCommitterFactory;
         $this->dispatcher = App::make(Dispatcher::class);
-        $this->messageIdKey = config('kafka.message_id_key');
+        $this->messageIdKey = AbstractMessage::messageIdKey();
     }
 
     /**

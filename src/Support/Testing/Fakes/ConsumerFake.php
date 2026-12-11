@@ -4,6 +4,7 @@ namespace Junges\Kafka\Support\Testing\Fakes;
 
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Str;
+use Junges\Kafka\AbstractMessage;
 use Junges\Kafka\Concerns\ProcessesMessages;
 use Junges\Kafka\Config\Config;
 use Junges\Kafka\Consumers\StopReason;
@@ -191,7 +192,7 @@ class ConsumerFake implements Consumer
     /** Like a real consumer, give the message an id when it has none, so handlers can rely on it. */
     private function withMessageIdentifier(ConsumerMessage $message): ConsumerMessage
     {
-        $idKey = config('kafka.message_id_key');
+        $idKey = AbstractMessage::messageIdKey();
 
         if (array_key_exists($idKey, $message->getHeaders())) {
             return $message;
