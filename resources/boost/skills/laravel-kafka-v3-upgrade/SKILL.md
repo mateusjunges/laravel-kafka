@@ -22,7 +22,7 @@ Search the whole application except `vendor/` and `node_modules/`: `app/`, `rout
 List every usage of the package:
 
 ```bash
-grep -rnE "Junges\\\\Kafka|Kafka::|kafka:(consume|restart-consumers)|config\(['\"]kafka\.|KAFKA_|MESSAGE_ID_KEY" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.json' --include='Procfile' --include='Makefile' --include='Dockerfile*' --include='.env*'
+grep -rnE "Junges\\\\Kafka|Kafka::|kafka:(consume|restart-consumers)|config\(['\"]kafka\.|KAFKA_|MESSAGE_ID_KEY|kafka_throwable_" . --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=.git --include='*.php' --include='*.conf' --include='*.ini' --include='*.xml' --include='*.yml' --include='*.yaml' --include='*.sh' --include='*.json' --include='Procfile' --include='Makefile' --include='Dockerfile*' --include='.env*'
 ```
 
 Then list the usages of APIs that no longer exist, which must all be gone at the end of the upgrade:
@@ -106,6 +106,7 @@ Apply the changes of [references/changes.md](references/changes.md), area by are
 - `kafka:restart-consumers` invocations: replace them with `php artisan kafka:restart`.
 - Custom commands wrapping `Kafka::consumer()`: apply the builder renames, and keep their process monitor entries up to date.
 - Middleware classes: add the `mixed` return type to `__invoke()`.
+- Code reading the `kafka_throwable_*` headers of dead letter queue messages: read the new `Junges\Kafka\Consumers\DeadLetterHeaders` headers, and keep the old names as a fallback while the dead letter queue holds messages sent by v2. Tests asserting on those headers only need the new names.
 - Custom committers, messages, deserializers and serializers: update them to the new contracts.
 - Tests: update the expectations of failing handlers, since a failing handler now makes the consumer throw. The fake records published messages when `send()` is called, with both `publish()` and `publishSync()`, so the publishing assertions keep working. Simplifying the `assertPublishedOn('topic', null, fn ...)` calls is optional.
 

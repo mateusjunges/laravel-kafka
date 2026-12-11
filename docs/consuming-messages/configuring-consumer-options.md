@@ -27,24 +27,39 @@ $consumer = \Junges\Kafka\Facades\Kafka::consumer()->subscribe('topic')->withDlq
 $consumer = \Junges\Kafka\Facades\Kafka::consumer()->subscribe('topic')->withDlq('your-dlq-topic-name')
 ```
 
-When your message is sent to the dead letter queue, we will add three header keys to containing information about what happened to that message:
+Messages are published to the dead letter queue with their original payload, key and headers, and with headers describing where they came from and why they failed. Their names are available as constants of `Junges\Kafka\Consumers\DeadLetterHeaders`:
 
-- `kafka_throwable_message`: The exception message
-- `kafka_throwable_code`: The exception code
-- `kafka_throwable_class_name`: The exception class name.
+| Header | Constant | Value |
+| --- | --- | --- |
+| `laravel-kafka::original-topic` | `ORIGINAL_TOPIC` | The topic the message was consumed from. |
+| `laravel-kafka::original-partition` | `ORIGINAL_PARTITION` | The partition the message was consumed from. |
+| `laravel-kafka::original-offset` | `ORIGINAL_OFFSET` | The offset of the message in that partition. |
+| `laravel-kafka::original-timestamp` | `ORIGINAL_TIMESTAMP` | The Kafka timestamp of the message, in milliseconds since the Unix epoch. |
+| `laravel-kafka::consumer-group` | `CONSUMER_GROUP` | The group of the consumer, when it has one. |
+| `laravel-kafka::attempts` | `ATTEMPTS` | How many times the handler was called with the message. |
+| `laravel-kafka::failed-at` | `FAILED_AT` | When the message was sent to the dead letter queue, in milliseconds since the Unix epoch. |
+| `laravel-kafka::exception-class` | `EXCEPTION_CLASS` | The class of the exception thrown by the handler. |
+| `laravel-kafka::exception-message` | `EXCEPTION_MESSAGE` | The message of the exception. |
+| `laravel-kafka::exception-code` | `EXCEPTION_CODE` | The code of the exception. |
+
+Header values are strings, so the numbers are sent as strings. A consumer of the dead letter queue can read them to find, or to reprocess, the original message:
+
+```php
+use Junges\Kafka\Consumers\DeadLetterHeaders;
+
+$headers = $message->getHeaders();
+
+$topic = $headers[DeadLetterHeaders::ORIGINAL_TOPIC];
+$offset = (int) $headers[DeadLetterHeaders::ORIGINAL_OFFSET];
+```
 
 #### Adding context metadata to dead letter queue
 
-Sometimes you need additional information (context) in dead letter queue messages. To enrich DLQ message header with custom metadata (e.g. IDs, correlation keys, retry info), throw an exception that implements the `Junges\Kafka\Contracts\ContextAware` interface. 
+Sometimes you need additional information (context) in dead letter queue messages. To add custom headers to them, such as ids or correlation keys, throw an exception that implements the `Junges\Kafka\Contracts\ContextAware` interface. The headers of the dead letter are, in order:
 
-The consumer will merge into the message headers:
-
-- Original message headers (if any)
-- Throwable headers as defined above:
-  - `kafka_throwable_message`
-  - `kafka_throwable_code`
-  - `kafka_throwable_class_name`
-- Normalized context from any `ContextAware` exceptions.
+- The headers of the original message.
+- The context of the exception, which overwrites original headers with the same name.
+- The headers listed above, which the context can't overwrite.
 
 Example custom exception:
 
@@ -84,7 +99,6 @@ $consumer = \Junges\Kafka\Facades\Kafka::consumer()
         throw new OrderProcessingException([
             'x-order-id' => (string)($payload['order_id'] ?? 'unknown'),
             'x-user-id' => (string)($payload['user_id'] ?? 'unknown'),
-            'x-retry-count' => '3',
         ]);
     })
     ->build();
@@ -92,22 +106,11 @@ $consumer = \Junges\Kafka\Facades\Kafka::consumer()
 $consumer->consume();
 ```
 
-Resulting DLQ headers (example):
-
-```php
-[
-  'kafka_throwable_message' => 'Order processing failed',
-  'kafka_throwable_code' => 0,
-  'kafka_throwable_class_name' => OrderProcessingException::class,
-  'x-order-id' => '42',
-  'x-user-id' => '7',
-  'x-retry-count' => '3',
-]
-```
+The dead letter then has the `x-order-id` and `x-user-id` headers, next to the ones listed above.
 
 ```+parse
 <x-docs.tip title="Hot tip!">
-Header values must be strings. Arrays/objects/numbers as well as empty string keys are ignored. Any headers on the original message are preserved unless overwritten.
+Context values must be strings. Entries whose key is empty or not a string, or whose value is not a string, are ignored.
 </x-docs.tip>
 ```
 

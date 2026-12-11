@@ -15,7 +15,6 @@ use Junges\Kafka\Contracts\Committer;
 use Junges\Kafka\Contracts\CommitterFactory;
 use Junges\Kafka\Contracts\Consumer as ConsumerContract;
 use Junges\Kafka\Contracts\ConsumerMessage;
-use Junges\Kafka\Contracts\ContextAware;
 use Junges\Kafka\Contracts\MessageDeserializer;
 use Junges\Kafka\Contracts\Producer as ProducerContract;
 use Junges\Kafka\Contracts\ProducerMessage;
@@ -705,7 +704,7 @@ class Consumer implements ConsumerContract
      */
     private function sendToDeadLetterQueue(ConsumerMessage $consumerMessage, Throwable $throwable, ?Message $message): void
     {
-        $headers = $this->buildHeadersForDlq($message, $throwable);
+        $headers = DeadLetterHeaders::for($consumerMessage, $throwable, $message->headers ?? [], $this->config->getGroupId());
 
         /** @var ProducerMessage $deadLetter */
         $deadLetter = app(ProducerMessage::class)
@@ -725,19 +724,6 @@ class Consumer implements ConsumerContract
             $headers,
             $this,
         ));
-    }
-
-    private function buildHeadersForDlq(Message $message, Throwable $throwable): array
-    {
-        $throwableHeaders['kafka_throwable_message'] = $throwable->getMessage();
-        $throwableHeaders['kafka_throwable_code'] = $throwable->getCode();
-        $throwableHeaders['kafka_throwable_class_name'] = $throwable::class;
-
-        if ($throwable instanceof ContextAware) {
-            $contextHeaders = $this->normalizeContext($throwable->getContext());
-        }
-
-        return array_merge($message->headers ?? [], $throwableHeaders, $contextHeaders ?? []);
     }
 
     /**
@@ -845,18 +831,5 @@ class Consumer implements ConsumerContract
             'offset' => $message->offset,
             'timestamp' => $message->timestamp,
         ]);
-    }
-
-    /**
-     * Normalizes context array to key => value pairs for headers.
-     * Ignores entries with empty keys and non string keys or values.
-     */
-    private function normalizeContext(array $context): array
-    {
-        return array_filter(
-            $context,
-            fn (mixed $value, string $key) => $key !== '' && is_string($value),
-            ARRAY_FILTER_USE_BOTH
-        );
     }
 }

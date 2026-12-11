@@ -205,6 +205,18 @@ Search for: `implements Committer`, `CommitterFactory`, `commitMessage(`, `commi
 | `$message->setTopicName($topic)` | `$message->onTopic($topic)` |
 | `Junges\Kafka\Handlers\RetryableHandler` and retry strategies | `retryFailedMessages()` on the builder, or `tries()` and `backoff()` (in seconds) on consumer classes. As `tries()` counts the first attempt, N retries become `tries()` returning N + 1, and a backoff in milliseconds is divided by 1000. |
 
+## Dead letter queue headers
+
+Search for `kafka_throwable_` in code reading dead letter queue messages, and in tests asserting on the headers of `MessageSentToDlq`.
+
+| v2 | v3 |
+| --- | --- |
+| `kafka_throwable_message` | `laravel-kafka::exception-message`, or `Junges\Kafka\Consumers\DeadLetterHeaders::EXCEPTION_MESSAGE` |
+| `kafka_throwable_code` | `laravel-kafka::exception-code` (`DeadLetterHeaders::EXCEPTION_CODE`), now a string |
+| `kafka_throwable_class_name` | `laravel-kafka::exception-class` (`DeadLetterHeaders::EXCEPTION_CLASS`) |
+
+Messages already in a dead letter queue keep the old headers. A consumer of a dead letter queue should read both names, falling back to the old one, until those messages are processed. Dead letters also carry new headers: the original topic, partition, offset and timestamp, the consumer group, the attempts and the failure time. Exception context can no longer overwrite them.
+
 ## Events
 
 Search case sensitively for: `MessageSentToDLQ`, `StartedConsumingMessage`, `Events\CouldNotPublishMessage`, `CouldNotPublishMessage as`, imports grouped under `Junges\Kafka\Events\{`, `new MessageConsumed(`, `new MessageSkipped(`, `implements \Junges\Kafka\Contracts\Consumer`, `implements Consumer`.
@@ -215,7 +227,7 @@ Search case sensitively for: `MessageSentToDLQ`, `StartedConsumingMessage`, `Eve
 | `Junges\Kafka\Events\StartedConsumingMessage` | `Junges\Kafka\Events\ConsumingMessage` |
 | `Junges\Kafka\Events\CouldNotPublishMessage`, the event, often imported with an alias | `Junges\Kafka\Events\PublishingFailed`. The `Junges\Kafka\Exceptions\CouldNotPublishMessage` exception keeps its name. |
 | `$event->messageIdentifier` on `MessageSentToDlq` | `$event->getMessageIdentifier()` |
-| `$event->headers` on `MessageSentToDlq`, read as the headers of the consumed message | `$event->message->getHeaders()`. `$event->headers` now holds the headers published to the dead letter queue, including the `kafka_throwable_*` ones. |
+| `$event->headers` on `MessageSentToDlq`, read as the headers of the consumed message | `$event->message->getHeaders()`. `$event->headers` now holds the headers published to the dead letter queue, including the ones describing the failure. |
 | Listening to `MessageSkipped` and `MessageSentToDlq` to be notified of failed messages | Optionally, listen to the new `MessageFailed` event, which is dispatched for every failed message. |
 | Creating `ConsumingMessage`, `MessageConsumed` or `MessageSkipped`, for instance in tests | Pass the consumer as their last argument. |
 | Custom implementations of `Junges\Kafka\Contracts\Consumer` | Add `pause()`, `resume()`, `getName()`, `getConnectionName()`, `getGroupId()` and `getTopics()`. |

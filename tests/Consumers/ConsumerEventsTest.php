@@ -10,6 +10,7 @@ use Junges\Kafka\Config\Config;
 use Junges\Kafka\Config\ConnectionConfig;
 use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Consumers\Consumer;
+use Junges\Kafka\Consumers\DeadLetterHeaders;
 use Junges\Kafka\Consumers\MessageHandler;
 use Junges\Kafka\Consumers\StopReason;
 use Junges\Kafka\Contracts\Consumer as ConsumerContract;
@@ -238,7 +239,7 @@ final class ConsumerEventsTest extends LaravelKafkaTestCase
             && $event->message->getOffset() === 7
             && $event->payload === '{"body":"failing"}'
             && $event->key === 'key'
-            && $event->headers['kafka_throwable_message'] === 'fail'
+            && $event->headers[DeadLetterHeaders::EXCEPTION_MESSAGE] === 'fail'
             && $event->throwable instanceof RuntimeException
             && $event->getMessageIdentifier() === $event->message->getMessageIdentifier());
     }

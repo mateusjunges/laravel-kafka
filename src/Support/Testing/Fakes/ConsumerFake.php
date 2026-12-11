@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 use Junges\Kafka\AbstractMessage;
 use Junges\Kafka\Concerns\ProcessesMessages;
 use Junges\Kafka\Config\Config;
+use Junges\Kafka\Consumers\DeadLetterHeaders;
 use Junges\Kafka\Consumers\StopReason;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
@@ -201,7 +202,7 @@ class ConsumerFake implements Consumer
         return $message->withHeaders([...$message->getHeaders(), $idKey => Str::uuid()->toString()]);
     }
 
-    /** Faked consumers don't publish to the dead letter queue, they only dispatch the event. */
+    /** Faked consumers don't publish to the dead letter queue, they only dispatch the event, with the headers a dead letter would have. */
     private function sendToDeadLetterQueue(ConsumerMessage $message, Throwable $throwable, ?Message $kafkaMessage): void
     {
         $body = $message->getBody();
@@ -213,7 +214,7 @@ class ConsumerFake implements Consumer
             $this->config->getDlq(),
             is_string($body) || $body === null ? $body : json_encode($body),
             is_string($key) || $key === null ? $key : (string) $key,
-            $message->getHeaders(),
+            DeadLetterHeaders::for($message, $throwable, $message->getHeaders(), $this->config->getGroupId()),
             $this,
         ));
     }
