@@ -7,6 +7,7 @@ use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use Junges\Kafka\Consumers\DeadLetterHeaders;
 use Junges\Kafka\Contracts\ConsumerMessage;
+use Junges\Kafka\Contracts\ProducerMessage;
 use Junges\Kafka\Events\MessageConsumed;
 use Junges\Kafka\Events\MessageSentToDlq;
 use Junges\Kafka\Events\MessageSkipped;
@@ -120,6 +121,37 @@ final class ConsumerFakeFailuresTest extends LaravelKafkaTestCase
             && $event->headers[DeadLetterHeaders::ORIGINAL_OFFSET] === '0'
             && $event->headers[DeadLetterHeaders::ATTEMPTS] === '1'
             && $event->headers[DeadLetterHeaders::EXCEPTION_MESSAGE] === 'fail');
+    }
+
+    #[Test]
+    public function it_records_the_messages_sent_to_the_dead_letter_queue_as_published(): void
+    {
+        Kafka::fake();
+        Kafka::shouldReceiveMessages([
+            new ConsumedMessage('orders', 0, ['x-trace' => 'trace'], ['name' => 'failing'], 'order-1', 7),
+            new ConsumedMessage('orders', 0, [], ['name' => 'ok'], null, 8),
+        ]);
+
+        $this->consumer()->withDlq()->build()->consume();
+
+        Kafka::assertPublishedOnTimes('orders-dlq', 1);
+        Kafka::assertPublishedOn('orders-dlq', fn (ProducerMessage $message) => $message->getBody() === ['name' => 'failing']
+            && $message->getKey() === 'order-1'
+            && $message->getHeaders()['x-trace'] === 'trace'
+            && $message->getHeaders()[DeadLetterHeaders::ORIGINAL_TOPIC] === 'orders'
+            && $message->getHeaders()[DeadLetterHeaders::ORIGINAL_OFFSET] === '7'
+            && $message->getHeaders()[DeadLetterHeaders::EXCEPTION_MESSAGE] === 'fail');
+    }
+
+    #[Test]
+    public function it_records_dead_letters_of_consumers_on_transactional_connections(): void
+    {
+        config(['kafka.connections.default.producer.options' => ['transactional.id' => 'orders']]);
+        $this->receive('failing');
+
+        $this->consumer()->withDlq('failed-orders')->build()->consume();
+
+        Kafka::assertPublishedOnTimes('failed-orders', 1);
     }
 
     #[Test]
