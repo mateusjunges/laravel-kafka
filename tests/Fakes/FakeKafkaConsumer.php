@@ -36,9 +36,9 @@ final class FakeKafkaConsumer extends KafkaConsumer
         return $this->options['group'] ?? null;
     }
 
-    public function retries(): int
+    public function tries(): int
     {
-        return $this->options['retries'] ?? 0;
+        return $this->options['tries'] ?? parent::tries();
     }
 
     public function backoff(): int|array

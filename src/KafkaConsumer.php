@@ -2,6 +2,7 @@
 
 namespace Junges\Kafka;
 
+use InvalidArgumentException;
 use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
@@ -53,15 +54,18 @@ abstract class KafkaConsumer
         return null;
     }
 
-    /** Get how many times a failed message is retried before it is handled as failed. */
-    public function retries(): int
+    /**
+     * Get how many times a message may be handled before it is handled as failed, including the first attempt,
+     * like the $tries of a queued job. The attempt number is available through the getAttempts() method.
+     */
+    public function tries(): int
     {
-        return 0;
+        return 1;
     }
 
     /**
-     * Get how long to wait before each retry, in milliseconds. An array sets the time to wait before each
-     * retry in order, like [1000, 5000, 10000], and its last value is used for the remaining retries.
+     * Get how many seconds to wait before retrying a failed message, like the backoff of a queued job. An array sets
+     * the time to wait before each retry in order, like [1, 5, 10], and its last value is used for the other retries.
      *
      * @return int|list<int>
      */
@@ -106,7 +110,7 @@ abstract class KafkaConsumer
             ->withName($this->name())
             ->withHandler($this->handle(...))
             ->onMessageFailed($this->failed(...))
-            ->retryFailedMessages($this->retries(), $this->backoff())
+            ->retryFailedMessages($this->failedMessageRetries(), $this->backoffInMilliseconds())
             ->skipFailedMessages($this->skipFailedMessages());
 
         foreach ($this->middleware() as $middleware) {
@@ -120,5 +124,27 @@ abstract class KafkaConsumer
         }
 
         return $this->configure($builder);
+    }
+
+    /** @throws InvalidArgumentException */
+    private function failedMessageRetries(): int
+    {
+        $tries = $this->tries();
+
+        if ($tries < 1) {
+            throw new InvalidArgumentException('The ['.static::class."] consumer must try each message at least once, [{$tries}] given.");
+        }
+
+        return $tries - 1;
+    }
+
+    /** @return int|list<int> */
+    private function backoffInMilliseconds(): int|array
+    {
+        $backoff = $this->backoff();
+
+        return is_array($backoff)
+            ? array_map(fn (mixed $seconds) => is_int($seconds) ? $seconds * 1000 : $seconds, $backoff)
+            : $backoff * 1000;
     }
 }

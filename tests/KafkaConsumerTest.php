@@ -24,8 +24,8 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
         $consumer = new FakeKafkaConsumer([
             'connection' => 'analytics',
             'group' => 'orders-group',
-            'retries' => 3,
-            'backoff' => 500,
+            'tries' => 4,
+            'backoff' => 2,
             'dlq' => 'orders-failed',
             'skipFailedMessages' => true,
         ]);
@@ -36,7 +36,7 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
         $this->assertSame('analytics:9092', $this->getPropertyWithReflection('brokers', $builder));
         $this->assertSame('orders-group', $this->getPropertyWithReflection('groupId', $builder));
         $this->assertSame(3, $this->getPropertyWithReflection('failedMessageRetries', $builder));
-        $this->assertSame(500, $this->getPropertyWithReflection('failedMessageRetryBackoff', $builder));
+        $this->assertSame(2000, $this->getPropertyWithReflection('failedMessageRetryBackoff', $builder), 'The backoff is in seconds.');
         $this->assertSame('orders-failed', $this->getPropertyWithReflection('dlq', $builder));
         $this->assertTrue($this->getPropertyWithReflection('skipFailedMessages', $builder));
         $this->assertCount(1, $this->getPropertyWithReflection('middlewares', $builder));
@@ -54,6 +54,37 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
         $this->assertSame('group', $this->getPropertyWithReflection('groupId', $builder));
         $this->assertNull($this->getPropertyWithReflection('dlq', $builder));
         $this->assertFalse($this->getPropertyWithReflection('skipFailedMessages', $builder));
+        $this->assertSame(0, $this->getPropertyWithReflection('failedMessageRetries', $builder), 'A message is tried once by default.');
+    }
+
+    #[Test]
+    public function an_array_backoff_sets_the_seconds_to_wait_before_each_retry(): void
+    {
+        $builder = Kafka::consumerFor(new FakeKafkaConsumer(['tries' => 4, 'backoff' => [1, 5, 10]]));
+
+        $this->assertSame([1000, 5000, 10000], $this->getPropertyWithReflection('failedMessageRetryBackoff', $builder));
+    }
+
+    #[Test]
+    public function a_consumer_must_try_each_message_at_least_once(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The ['.FakeKafkaConsumer::class.'] consumer must try each message at least once, [0] given.');
+
+        Kafka::consumerFor(new FakeKafkaConsumer(['tries' => 0]));
+    }
+
+    #[Test]
+    public function the_handler_is_called_as_many_times_as_the_consumer_tries(): void
+    {
+        Kafka::fake();
+        Kafka::shouldReceiveMessages(new ConsumedMessage('orders', body: ['fails']));
+
+        $consumer = new FakeKafkaConsumer(['tries' => 3, 'failingOffsets' => [0], 'skipFailedMessages' => true]);
+
+        Kafka::consumerFor($consumer)->build()->consume();
+
+        $this->assertSame([1, 2, 3], array_map(fn (ConsumerMessage $message) => $message->getAttempts(), $consumer->handled));
     }
 
     #[Test]
