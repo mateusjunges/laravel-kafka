@@ -75,8 +75,8 @@ abstract class KafkaConsumer
         return 0;
     }
 
-    /** Get the dead letter queue topic, or true to use the name of the first topic followed by "-dlq". */
-    public function dlq(): string|true|null
+    /** Get the topic failed messages are sent to, or null to not use a dead letter queue. */
+    public function dlq(): ?string
     {
         return null;
     }
@@ -121,7 +121,7 @@ abstract class KafkaConsumer
         $dlq = $this->dlq();
 
         if ($dlq !== null) {
-            $builder->withDlq($dlq === true ? null : $dlq);
+            $builder->withDlq($dlq);
         }
 
         return $this->configure($builder);

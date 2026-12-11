@@ -235,9 +235,15 @@ class Builder
     /**
      * Set the Dead Letter Queue to be used. When no topic is given, it is named after the first
      * consumed topic, followed by "-dlq", when the consumer is built.
+     *
+     * @throws InvalidArgumentException
      */
     public function withDlq(?string $dlqTopic = null): self
     {
+        if ($dlqTopic !== null && blank($dlqTopic)) {
+            throw new InvalidArgumentException('The dead letter queue topic can not be blank. Call withDlq() without a topic to name it after the first consumed topic.');
+        }
+
         $this->dlq = $dlqTopic;
         $this->useDefaultDlq = $dlqTopic === null;
 

@@ -237,7 +237,7 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
         $asked = false;
 
         $consumer = new FakeKafkaConsumer([
-            'dlq' => true,
+            'dlq' => 'orders-dlq',
             'failingOffsets' => [0],
             'skipFailedMessages' => function () use (&$asked) {
                 $asked = true;
@@ -263,13 +263,39 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
     }
 
     #[Test]
-    public function it_uses_the_default_dead_letter_queue_name_when_dlq_is_true(): void
+    public function the_dead_letter_queue_is_the_topic_returned_by_the_class(): void
     {
-        $consumer = new FakeKafkaConsumer(['dlq' => true]);
+        $consumer = new FakeKafkaConsumer(['dlq' => 'orders-failed']);
+
+        $config = $this->getPropertyWithReflection('config', Kafka::consumerFor($consumer)->build());
+
+        $this->assertSame('orders-failed', $config->getDlq());
+    }
+
+    #[Test]
+    public function consumer_classes_do_not_use_a_dead_letter_queue_by_default(): void
+    {
+        $config = $this->getPropertyWithReflection('config', Kafka::consumerFor(new FakeKafkaConsumer)->build());
+
+        $this->assertNull($config->getDlq());
+    }
+
+    #[Test]
+    public function the_configure_method_can_name_the_dead_letter_queue_after_the_first_topic(): void
+    {
+        $consumer = new FakeKafkaConsumer(['configure' => fn (Builder $builder) => $builder->withDlq()]);
 
         $config = $this->getPropertyWithReflection('config', Kafka::consumerFor($consumer)->build());
 
         $this->assertSame('orders-dlq', $config->getDlq());
+    }
+
+    #[Test]
+    public function it_rejects_a_blank_dead_letter_queue(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        Kafka::consumerFor(new FakeKafkaConsumer(['dlq' => '']));
     }
 
     #[Test]

@@ -42,9 +42,9 @@ class OrdersConsumer extends KafkaConsumer
         return 5;
     }
 
-    public function dlq(): string|true|null
+    public function dlq(): ?string
     {
-        return true;
+        return 'orders-dlq';
     }
 
     public function handle(ConsumerMessage $message, Consumer $consumer): void
@@ -71,7 +71,7 @@ Only `topics` and `handle` are required. The other methods have defaults, and ca
 | `group()` | The consumer group. Defaults to `null`, which uses the group of the connection. |
 | `tries()` | How many times a message may be handled before it is handled as failed, including the first attempt, like the `$tries` of a queued job. Defaults to `1`, which does not retry failed messages. Unlike a job, it must be at least `1`, as a message retried forever would block its partition. See [handling failed messages](handling-failed-messages.md). |
 | `backoff()` | How many seconds to wait before retrying a failed message, like the `backoff` of a queued job. It can also return an array, to wait for a different time before each retry, like `[1, 5, 10]`. Defaults to `0`. Unlike a job, which is released back to the queue, the consumer waits and consumes nothing else meanwhile, so keep the total wait [below the poll interval](handling-failed-messages.md#retrying-failed-messages). |
-| `dlq()` | The dead letter queue topic. When it returns `true`, the name of the first topic followed by `-dlq` is used. Defaults to `null`, which disables the dead letter queue. |
+| `dlq()` | The topic failed messages are sent to, after all their tries fail. Defaults to `null`, which disables the dead letter queue. To name it after the first topic followed by `-dlq`, call `$builder->withDlq()` from the `configure` method instead. |
 | `shouldSkipFailedMessage($exception)` | Whether a failed message is skipped when there is no dead letter queue, instead of stopping the consumer. It receives the exception that made the message fail, so only some failures can be skipped. Defaults to `false`. See [skipping failed messages](handling-failed-messages.md#skipping-failed-messages). |
 
 To be notified when a message is handled as failed, override the `failed` method. See [handling failed messages](handling-failed-messages.md#being-notified-of-failed-messages).
