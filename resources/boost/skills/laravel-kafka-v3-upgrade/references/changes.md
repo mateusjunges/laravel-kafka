@@ -94,7 +94,7 @@ Behavior changes:
 - A message that can't be sent to the dead letter queue stops the consumer without committing its offset.
 - A message whose handler publishes a message that can't be delivered fails with `Junges\Kafka\Exceptions\CouldNotPublishMessage`, so it is retried, sent to the dead letter queue, skipped or stops the consumer, instead of being committed. If the user relied on those messages being committed anyway, add `->skipFailedMessages(fn (Throwable $e) => $e instanceof CouldNotPublishMessage)`, or return the same condition from `shouldSkipFailedMessage()` in a consumer class. Ask the user.
 
-Unchanged: `subscribe()`, `withBrokers()`, `withHandler()`, `withDlq()`, `withMiddleware()` (which now also accepts a list), `withAutoCommit()`, `withRebalanceStrategy()`, `withOption()`, `withOptions()`, `assignPartitions()`, `beforeConsuming()`, `afterConsuming()`, `onStopConsuming()` and `build()`. The configuration callbacks stay on the consumer builder under their new names, see the callbacks section.
+Unchanged: `subscribe()`, `withBrokers()`, `withHandler()`, `withDlq()`, `withMiddleware()` (which now also accepts a list, so replace array callables like `[$object, 'method']` with `$object->method(...)`), `withAutoCommit()`, `withRebalanceStrategy()`, `withOption()`, `withOptions()`, `assignPartitions()`, `beforeConsuming()`, `afterConsuming()`, `onStopConsuming()` and `build()`. The configuration callbacks stay on the consumer builder under their new names, see the callbacks section.
 
 New features the user may want: `retryFailedMessages($times, backoffInMs: 1000)` or an array of backoffs, `onMessageFailed(fn ($message, $exception) => ...)`, `getAttempts()` on messages, and `Kafka::consumerMiddleware([...])` for global middlewares.
 

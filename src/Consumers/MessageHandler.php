@@ -3,6 +3,7 @@
 namespace Junges\Kafka\Consumers;
 
 use Closure;
+use InvalidArgumentException;
 use Junges\Kafka\Contracts\Consumer;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Contracts\Handler;
@@ -28,6 +29,35 @@ final class MessageHandler
         private readonly ?Closure $onFailure = null,
     ) {
         $this->handler = $handler;
+    }
+
+    /**
+     * Turn one middleware, or a list of them, into a list, checking each one is a middleware, so a mistake fails when
+     * the middleware is registered instead of on the first message. An array is always a list, so a method of an
+     * object is given with the first class callable syntax, like $object->method(...).
+     *
+     * @internal
+     *
+     * @param  array<Middleware|callable|class-string<Middleware>>|Middleware|callable|class-string<Middleware>  $middleware
+     * @return list<Middleware|callable|class-string<Middleware>>
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function middlewareList(array|Middleware|callable|string $middleware): array
+    {
+        $middlewares = is_array($middleware) ? array_values($middleware) : [$middleware];
+
+        foreach ($middlewares as $entry) {
+            $valid = $entry instanceof Middleware
+                || (is_string($entry) && (is_subclass_of($entry, Middleware::class) || is_callable($entry)))
+                || (is_object($entry) && is_callable($entry));
+
+            if (! $valid) {
+                throw new InvalidArgumentException('Middlewares must be Middleware instances or class names, closures or invokable objects, ['.get_debug_type($entry).'] given. Give a method with the first class callable syntax, like $object->method(...).');
+            }
+        }
+
+        return $middlewares;
     }
 
     public function handle(ConsumerMessage $message, Consumer $consumer): void

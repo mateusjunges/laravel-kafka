@@ -278,14 +278,17 @@ class Builder
     /**
      * Add one or more middlewares the messages go through before being handled. Middlewares run in the order they are
      * added, and receive the message and the next step of the pipeline. Middleware classes given by name are resolved
-     * from the service container.
+     * from the service container. An array is always a list of middlewares, so give a method of an object with the
+     * first class callable syntax, like $object->method(...).
+     *
      *
      * @param  list<Middleware|callable|class-string<Middleware>>|Middleware|callable(ConsumerMessage, callable): mixed|class-string<Middleware>  $middleware
+     *
+     * @throws InvalidArgumentException
      */
     public function withMiddleware(array|Middleware|callable|string $middleware): self
     {
-        // An array callable, like [$object, 'method'], is a single middleware.
-        array_push($this->middlewares, ...(is_array($middleware) && ! is_callable($middleware) ? $middleware : [$middleware]));
+        array_push($this->middlewares, ...MessageHandler::middlewareList($middleware));
 
         return $this;
     }

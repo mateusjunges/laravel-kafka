@@ -2,12 +2,14 @@
 
 namespace Junges\Kafka\Tests;
 
+use InvalidArgumentException;
 use Junges\Kafka\Contracts\ConsumerMessage;
 use Junges\Kafka\Facades\Kafka;
 use Junges\Kafka\Message\ConsumedMessage;
 use Junges\Kafka\Tests\Fakes\FakeKafkaConsumer;
 use Junges\Kafka\Tests\Fakes\FakeMiddleware;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class ConsumerMiddlewareTest extends LaravelKafkaTestCase
 {
@@ -28,24 +30,44 @@ final class ConsumerMiddlewareTest extends LaravelKafkaTestCase
     #[Test]
     public function consumers_accept_one_middleware_or_a_list_like_the_global_ones(): void
     {
-        $closure = fn (ConsumerMessage $message, callable $next) => $next($message);
-        $arrayCallable = [new FakeMiddleware(config()), '__invoke'];
+        FakeMiddleware::$messages = [];
+        $calls = [];
 
-        $builder = Kafka::consumer(['orders'])
-            ->withMiddleware([$closure, FakeMiddleware::class])
-            ->withMiddleware($arrayCallable);
+        Kafka::fake();
+        Kafka::shouldReceiveMessages([new ConsumedMessage('orders', 0, [], ['id' => 1], null, 0, null)]);
 
-        $this->assertSame([$closure, FakeMiddleware::class, $arrayCallable], $this->getPropertyWithReflection('middlewares', $builder));
+        Kafka::consumer(['orders'])
+            ->withMiddleware(['first' => function (ConsumerMessage $message, callable $next) use (&$calls) {
+                $calls[] = 'first';
+
+                return $next($message);
+            }, FakeMiddleware::class])
+            ->withMiddleware(function (ConsumerMessage $message, callable $next) use (&$calls) {
+                $calls[] = 'last';
+
+                return $next($message);
+            })
+            ->withHandler(function () use (&$calls) {
+                $calls[] = 'handler';
+            })
+            ->build()
+            ->consume();
+
+        $this->assertSame(['first', 'last', 'handler'], $calls);
+        $this->assertCount(1, FakeMiddleware::$messages);
     }
 
     #[Test]
-    public function an_array_callable_is_a_single_global_middleware(): void
+    #[TestWith(['consumer'])]
+    #[TestWith(['global'])]
+    public function an_array_callable_is_rejected_as_a_list_when_it_is_registered(string $where): void
     {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('[string] given. Give a method with the first class callable syntax');
+
         $arrayCallable = [new FakeMiddleware(config()), '__invoke'];
 
-        Kafka::consumerMiddleware($arrayCallable);
-
-        $this->assertSame([$arrayCallable], $this->getPropertyWithReflection('middlewares', Kafka::consumer()));
+        $where === 'consumer' ? Kafka::consumer()->withMiddleware($arrayCallable) : Kafka::consumerMiddleware($arrayCallable);
     }
 
     #[Test]
