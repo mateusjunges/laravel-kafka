@@ -75,8 +75,8 @@ abstract class KafkaConsumer
         return 0;
     }
 
-    /** Get the dead letter queue topic, or true to use the name of the first topic followed by "-dlq". */
-    public function dlq(): string|true|null
+    /** Get the topic failed messages are sent to, or null to not use a dead letter queue. */
+    public function dlq(): ?string
     {
         return null;
     }
@@ -118,10 +118,10 @@ abstract class KafkaConsumer
             $builder->withMiddleware($middleware);
         }
 
-        $dlq = $this->dlq();
+        $dlq = $this->dlqTopic();
 
         if ($dlq !== null) {
-            $builder->withDlq($dlq === true ? null : $dlq);
+            $builder->withDlq($dlq);
         }
 
         return $this->configure($builder);
@@ -137,6 +137,18 @@ abstract class KafkaConsumer
         }
 
         return $tries - 1;
+    }
+
+    /** @throws InvalidArgumentException */
+    private function dlqTopic(): ?string
+    {
+        $dlq = $this->dlq();
+
+        if ($dlq !== null && blank($dlq)) {
+            throw new InvalidArgumentException('The dead letter queue of the ['.static::class.'] consumer must be a topic name, or null to not use one.');
+        }
+
+        return $dlq;
     }
 
     /** @return int|list<int> */

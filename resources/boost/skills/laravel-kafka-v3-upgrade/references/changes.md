@@ -133,7 +133,7 @@ class OrdersConsumer extends KafkaConsumer
         return 'orders';
     }
 
-    public function dlq(): string|true|null
+    public function dlq(): ?string
     {
         return 'orders-dlq';
     }

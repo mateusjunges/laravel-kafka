@@ -48,7 +48,7 @@ final class FakeKafkaConsumer extends KafkaConsumer
         return $this->options['backoff'] ?? 0;
     }
 
-    public function dlq(): string|true|null
+    public function dlq(): ?string
     {
         return $this->options['dlq'] ?? null;
     }
