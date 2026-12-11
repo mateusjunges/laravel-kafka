@@ -112,6 +112,20 @@ final class KafkaConsumerTest extends LaravelKafkaTestCase
     }
 
     #[Test]
+    public function the_configure_method_changes_the_builder_without_returning_it(): void
+    {
+        $consumer = new FakeKafkaConsumer([
+            'configure' => function (Builder $builder): void {
+                $builder->withOption('fetch.min.bytes', 1024);
+            },
+        ]);
+
+        $builder = Kafka::consumerFor($consumer);
+
+        $this->assertSame(1024, $this->getPropertyWithReflection('options', $builder)['fetch.min.bytes']);
+    }
+
+    #[Test]
     public function the_configure_method_can_replace_the_retries_of_the_class(): void
     {
         $consumer = new FakeKafkaConsumer([

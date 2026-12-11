@@ -116,15 +116,15 @@ public function middleware(): array
 
 ### Configuring the consumer builder
 
-For any option not covered by the other methods, override the `configure` method. It receives the consumer builder, with every method described in these docs:
+For any option not covered by the other methods, override the `configure` method. It receives the consumer builder, with every method described in these docs. The builder is changed in place, so the method returns nothing:
 
 ```php
 use Junges\Kafka\Consumers\Builder;
 use Junges\Kafka\Message\Deserializers\AvroDeserializer;
 
-public function configure(Builder $builder): Builder
+public function configure(Builder $builder): void
 {
-    return $builder
+    $builder
         ->withOption('max.poll.interval.ms', 600000)
         ->usingDeserializer(app(AvroDeserializer::class));
 }

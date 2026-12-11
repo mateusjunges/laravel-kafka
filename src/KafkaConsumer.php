@@ -98,9 +98,9 @@ abstract class KafkaConsumer
     }
 
     /** Customize the consumer builder, for anything not covered by the other methods of this class. */
-    public function configure(Builder $builder): Builder
+    public function configure(Builder $builder): void
     {
-        return $builder;
+        //
     }
 
     /** Create the builder of this consumer. */
@@ -124,7 +124,9 @@ abstract class KafkaConsumer
             $builder->withDlq($dlq);
         }
 
-        return $this->configure($builder);
+        $this->configure($builder);
+
+        return $builder;
     }
 
     /** @throws InvalidArgumentException */
