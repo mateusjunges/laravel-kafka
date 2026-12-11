@@ -80,12 +80,14 @@ final class FakeKafkaConsumer extends KafkaConsumer
         ];
     }
 
-    public function configure(Builder $builder): Builder
+    public function configure(Builder $builder): void
     {
         $this->configured = true;
 
         $builder->withOption('max.poll.interval.ms', 600000);
 
-        return isset($this->options['configure']) ? $this->options['configure']($builder) : $builder;
+        if (isset($this->options['configure'])) {
+            $this->options['configure']($builder);
+        }
     }
 }
